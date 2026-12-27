@@ -18,7 +18,7 @@ home:
     all: Getting started
     items:
       - title: An address for each modal
-        text: Opened directly, the route draws the page behind it and the modal on top.
+        text: 'Share it, and it opens with the page behind it and the modal on top.'
         link: /start/getting-started#return-a-modal
       - title: The page stays as it was
         text: What was typed and scrolled under the modal is still there when it closes.

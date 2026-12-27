@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { h, nextTick, provide, useTemplateRef } from 'vue'
+import { h, nextTick, onBeforeUnmount, onMounted, provide, useTemplateRef } from 'vue'
 import { createModalContext, ModalLink, ModalRoot, modalStackKey } from 'adonis-inertia-modal/vue'
 
 import { createDemo, type User } from './client'
@@ -22,6 +22,14 @@ const context = createModalContext({
   navigate() {},
 })
 provide(modalStackKey, context)
+
+// The site's search would open under the modal, out of sight.
+function holdSearch(event: KeyboardEvent) {
+  const opensSearch = event.key === '/' || (event.key === 'k' && (event.ctrlKey || event.metaKey))
+  if (opensSearch && context.stack.value.length) event.stopImmediatePropagation()
+}
+onMounted(() => window.addEventListener('keydown', holdSearch, true))
+onBeforeUnmount(() => window.removeEventListener('keydown', holdSearch, true))
 
 let opening = false
 defineExpose({

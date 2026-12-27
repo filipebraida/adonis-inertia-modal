@@ -164,8 +164,11 @@ export default class UsersController {
 
 ```ts
 // start/routes.ts
-router.get('/users', [UsersController, 'index']).as('users.index')
-router.get('/users/:id/edit', [UsersController, 'edit']).as('users.edit')
+import router from '@adonisjs/core/services/router'
+import { controllers } from '#generated/controllers'
+
+router.get('/users', [controllers.Users, 'index']).as('users.index')
+router.get('/users/:id/edit', [controllers.Users, 'edit']).as('users.edit')
 ```
 
 The third argument is required. It names the page behind the modal, by route
@@ -177,11 +180,12 @@ inertia.modal('users/edit', { user }, { route: 'users.show', params: { id: user.
 inertia.modal('users/edit', { user }, { url: '/users' })
 ```
 
-The route has one address and two ways to open:
+The same route opens in two ways:
 
-- **From a link in the app**, the page the person is on stays behind the modal.
-- **Directly**, from a bookmark or a reload, the server draws the page behind
-  it and the modal opens on top. The address stays the modal's.
+- **From a link in the app**, over the page the person is on. The browser keeps
+  the address of that page, so a reload shows it without the modal.
+- **At its own address**, typed or shared, as `/users/1/edit`. The server draws
+  the page behind it, with the modal on top, and a reload keeps both.
 
 ## Write the modal's page
 
@@ -361,10 +365,29 @@ const form = useForm({ name: props.user.name })
 
 <!-- /framework -->
 
-The controller that saves knows nothing about the modal. It redirects back, as
-for any form:
+Add the route that saves, and what it accepts:
 
 ```ts
+// start/routes.ts
+router.put('/users/:id', [controllers.Users, 'update']).as('users.update')
+```
+
+```ts
+// app/validators/user.ts
+import vine from '@vinejs/vine'
+
+export const updateUserValidator = vine.create({
+  name: vine.string().trim().maxLength(100),
+})
+```
+
+The method knows nothing about the modal. It redirects back, as for any form:
+
+```ts
+// app/controllers/users_controller.ts
+import { updateUserValidator } from '#validators/user'
+
+// inside UsersController
 async update({ request, params, response }: HttpContext) {
   const user = await User.findOrFail(params.id)
   await user.merge(await request.validateUsing(updateUserValidator)).save()

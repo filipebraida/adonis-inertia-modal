@@ -294,6 +294,35 @@ for (const [way, close] of [
   })
 }
 
+test('the page does not scroll, and its search does not open, behind the modal', async () => {
+  const { page, done } = await open('')
+  await run(page)
+  const before = await page.evaluate(() => window.scrollY)
+  await page.mouse.move(8, 400)
+  await page.mouse.wheel(0, 600)
+  await page.waitForTimeout(300)
+  assert.equal(await page.evaluate(() => window.scrollY), before)
+
+  await button(page, 'Save').focus()
+  for (const keys of ['Control+k', '/']) {
+    await page.keyboard.press(keys)
+    await page.waitForTimeout(300)
+    assert.equal(await page.locator('.VPLocalSearchBox').count(), 0, keys)
+  }
+  await page.keyboard.press('Escape')
+  await closed(page)
+  await page.keyboard.press('Control+k')
+  await page.locator('.VPLocalSearchBox').waitFor()
+  await done()
+})
+
+test('the field of the modal has the font of the site', async () => {
+  const { page, done } = await open('')
+  await run(page)
+  assert.match(await field(page).evaluate((it) => getComputedStyle(it).fontFamily), /Public Sans/)
+  await done()
+})
+
 test('two quick clicks open one modal', async () => {
   const { page, done } = await open('')
   await button(page, 'Run it').evaluate((it: HTMLElement) => {
