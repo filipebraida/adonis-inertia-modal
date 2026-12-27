@@ -83,9 +83,10 @@ const container = useModalContainer()
 
 <!-- /framework -->
 
-Do it once, in your own select and popover components. Outside a modal,
-and inside a `<HeadlessModal>`, the container is `null`, and the library does what it did before. With modals on top of
-each other, each popover gets the modal it is in.
+Call it in a component that is drawn **inside** `<Modal>`, such as your own select. In the
+page that renders `<Modal>` it is `null`, because that page is around the modal and not in
+it. Outside a modal, and inside a `<HeadlessModal>`, it is `null` too, and the library does
+what it did before. With modals on top of each other, each popover gets the modal it is in.
 
 Drawing it inside also keeps a click on the popover from counting as a click
 outside the modal, which would close it.

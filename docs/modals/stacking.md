@@ -113,6 +113,13 @@ listener on a `<ModalLink>` that is not one of
 [its own](../reference/components.md#modallink) works this way, so `onFocus` there
 is not the focus of the link.
 
+Two rules for the name:
+
+- Write it in camelCase in `emit`: `emit('rolePicked')` reaches `onRolePicked` and
+  `@role-picked`.
+- `start`, `success`, `error`, `close`, `afterLeave`, `prefetching` and `prefetched` belong
+  to the link, so an event with one of these names does not arrive.
+
 It works from a page too: the opener does not have to be a modal.
 
 ## Update the modal below

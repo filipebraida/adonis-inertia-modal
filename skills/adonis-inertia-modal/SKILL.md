@@ -20,6 +20,7 @@ Follow [Getting started](../../docs/start/getting-started.md) in its order:
 1. `node ace add adonis-inertia-modal`, which registers the provider.
 2. Import `adonis-inertia-modal/styles.css` in the browser entry.
 3. React: `<ModalStackProvider>` around `<App>`. Vue: `.use(modal, { resolveComponent })`.
+   If the app has an SSR entry, the same there, without the stylesheet.
 4. One `<ModalRoot />` **inside** the Inertia app, in a layout every page uses.
 5. A `GET` route whose controller returns
    `inertia.modal('users/edit', { user }, { route: 'users.index' })`.
@@ -46,6 +47,10 @@ Then check both ways in: click the link, and open the modal's address directly.
   Use one outside the rows, and send the row in `props`.
 - **A select, combobox or popover that does not show.** It is behind the dialog. Give the
   library `useModalContainer()` as its container.
+- **`useModalContainer()` in the page that renders `<Modal>`.** It is `null` there. Call it in
+  a component inside `<Modal>`, such as the app's own select.
+- **Names of events.** `emit('rolePicked')`, in camelCase, for `onRolePicked` and
+  `@role-picked`. Not `close`, `success` or another event of the link.
 - **`Deferred` and `WhenVisible` from Inertia.** Inside a modal, import them from
   `adonis-inertia-modal/react` or `/vue`.
 - **Props that a modal refuses.** `inertia.once()`, `scroll()`, `merge()`, `deepMerge()`

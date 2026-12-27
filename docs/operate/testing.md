@@ -113,6 +113,8 @@ test('the link opens the modal, and Esc closes it', async () => {
 - `usePageHook` stands for Inertia's `usePage()`. Return the same object each time.
 - `resolveComponent` returns the page that the modal shows.
 - `putConfig` lasts between tests. Call `resetConfig()` after a test that uses it.
+- Submitting a form needs Inertia running, which this is not. Replace `router` in the test,
+  or test the form in a browser.
 - A modal opened at its own address closes by a visit. Give the client a `navigate`
   to see it.
 

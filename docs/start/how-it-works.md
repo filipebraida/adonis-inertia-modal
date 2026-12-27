@@ -46,7 +46,11 @@ sent from, and the modal that is open stays, with what was typed. See
 
 ## Server-side rendering
 
-The client is safe to render on the server. For a modal opened at its own
-address, the HTML has the page behind it, and the modal appears once the
-JavaScript starts. The modal's content is therefore not in the HTML that a
-search engine or a link preview reads.
+The client is safe to render on the server. If your app has an SSR entry
+(`inertia/ssr.tsx` or `inertia/ssr.ts`), set the client up there too, with
+`<ModalStackProvider>` in React or `.use(modal, …)` in Vue, but without the stylesheet.
+Without it, a page with a `<ModalLink>` fails to render.
+
+For a modal opened at its own address, the HTML has the page behind it, and the modal
+appears once the JavaScript starts. The modal's content is therefore not in the HTML that
+a search engine or a link preview reads.

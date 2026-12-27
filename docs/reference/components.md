@@ -138,5 +138,6 @@ It returns a promise of the opened modal, whose `id` you can give to `close()`. 
 
 ## `useModalContainer()`
 
-The element to put [popovers and selects](../look/popovers.md) in, or `null` outside
-a modal. A ref in Vue.
+The element to put [popovers and selects](../look/popovers.md) in. Call it in a component
+drawn inside `<Modal>`: anywhere else, the page that renders `<Modal>` included, it is
+`null`. A ref in Vue.

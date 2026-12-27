@@ -133,7 +133,8 @@ export default function EditUser({ user }: { user: { id: number; name: string } 
           value={form.data.name}
           onChange={(event) => form.setData('name', event.target.value)}
         />
-        <button>Save</button>
+        {form.errors.name && <p role="alert">{form.errors.name}</p>}
+        <button disabled={form.processing}>Save</button>
       </form>
       {asking && (
         <div role="alertdialog" aria-label="Discard changes?">
@@ -177,7 +178,8 @@ const save = () => form.put(`/users/${props.user.id}`, { onSuccess: leave })
   <Modal aria-label="Edit user" @before-close="guard">
     <form @submit.prevent="save">
       <input v-model="form.name" aria-label="Name" />
-      <button>Save</button>
+      <p v-if="form.errors.name" role="alert">{{ form.errors.name }}</p>
+      <button :disabled="form.processing">Save</button>
     </form>
     <div v-if="asking" role="alertdialog" aria-label="Discard changes?">
       <p>Discard changes?</p>

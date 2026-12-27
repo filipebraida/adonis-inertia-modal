@@ -14,10 +14,11 @@ This project adheres to [Semantic Versioning](https://semver.org).
 
 - **Deep links:** submitting a form in a modal stacked over one opened at its own
   address no longer opens that one a second time. It is updated in place instead.
-- **`<ModalLink>`:** a click with Ctrl, Cmd, Shift or Alt on a link is left to the
-  browser, which opens the modal's address in a new tab or window.
-- **Click outside:** letting go of the mouse outside after selecting text from inside
-  no longer closes the modal.
+- **`<ModalLink>`:** a click with Ctrl, Cmd, Shift or Alt is left to the browser, which
+  opens the modal's address in a new tab or window. Links with `data`, another `method` or
+  a `#name` open their modal as before.
+- **Click outside:** dragging across the edge of the modal, such as when selecting text, no
+  longer closes it.
 
 ## 1.1.0 — 2026-12-27
 
