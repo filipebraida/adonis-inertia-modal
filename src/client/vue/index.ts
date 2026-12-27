@@ -38,6 +38,13 @@ export {
   getConfig,
   resetConfig,
   type ModalConfig,
+  type ModalConfigInput,
   type ModalTypeConfig,
 } from '../core/config.ts'
-export type { ModalEntry, ModalResponsePayload, ModalOptions, HttpMethod } from '../core/types.ts'
+export type {
+  CloseOptions,
+  ModalEntry,
+  ModalResponsePayload,
+  ModalOptions,
+  HttpMethod,
+} from '../core/types.ts'

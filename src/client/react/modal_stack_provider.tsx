@@ -12,21 +12,21 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react'
-import { router as inertiaRouter } from '@inertiajs/react'
+import { http as inertiaHttp, router as inertiaRouter } from '@inertiajs/react'
 
-import { createFetchClient } from '../core/fetch_client.ts'
 import { ModalHistory } from '../core/history.ts'
+import { createInertiaClient } from '../core/inertia_client.ts'
 import { ModalLocationError, requestModal, type HttpClientLike } from '../core/open.ts'
-import { isCarriedOverPageModal, type PageModalSnapshot } from '../core/page_modal.ts'
+import { PageSync } from '../core/page_modal.ts'
 import { PrefetchCache } from '../core/prefetch_cache.ts'
 import { generateId, ModalStack } from '../core/stack.ts'
-import type { ModalEntry, ModalResponsePayload } from '../core/types.ts'
+import type { CloseOptions, LeaveHooks, ModalEntry } from '../core/types.ts'
 import { ModalStackContext, type ModalStackContextValue } from './context.ts'
 import type { PageInfo, PrefetchOptions, ReloadOptions, VisitOptions } from './types.ts'
 
 export interface ModalStackProviderProps {
   children: ReactNode
-  /** HTTP client used to fetch modals. Defaults to a fetch-based client. */
+  /** HTTP client used to fetch modals. Defaults to the one Inertia uses. */
   httpClient?: HttpClientLike
   /** Resolves a component name to a component. Defaults to Inertia's resolver. */
   resolveComponent?: (name: string) => Promise<ComponentType>
@@ -63,7 +63,7 @@ export function ModalStackProvider({
     stackInstance.getSnapshot
   )
 
-  const client = useMemo(() => httpClient ?? createFetchClient(), [httpClient])
+  const client = useMemo(() => httpClient ?? createInertiaClient(inertiaHttp), [httpClient])
   const resolve = useMemo<(name: string) => Promise<ComponentType>>(
     () =>
       resolveComponent ??
@@ -85,6 +85,19 @@ export function ModalStackProvider({
     [prefetchNavigate]
   )
 
+  /** Closes a deep-linked modal; Inertia's visit tells whether it is still on its way. */
+  const leaveRef = useRef<(url: string, hooks: LeaveHooks) => void>(() => {})
+  leaveRef.current = (url, hooks) =>
+    navigate ? navigate(url) : void inertiaRouter.visit(url, { ...hooks })
+
+  const pagesRef = useRef<PageSync | null>(null)
+  if (!pagesRef.current) {
+    pagesRef.current = new PageSync(stackInstance, modalHistory, (url, hooks) =>
+      leaveRef.current(url, hooks)
+    )
+  }
+  const pages = pagesRef.current
+
   /**
    * The current Inertia page is fed in by <ModalRoot> (which lives inside the
    * Inertia app where usePage() works), so the provider can wrap <App> at the
@@ -92,27 +105,42 @@ export function ModalStackProvider({
    */
   const [page, setPage] = useState<PageInfo>(EMPTY_PAGE)
   const pageRef = useRef(page)
-  pageRef.current = page
-  const prevPageRef = useRef<PageModalSnapshot | undefined>(undefined)
-  const syncPage = useCallback((next: PageInfo) => setPage(next), [])
+  const syncPage = useCallback(
+    (next: PageInfo) => {
+      pageRef.current = next
+      setPage(next)
+      pages.sync(next)
+    },
+    [pages]
+  )
 
   // Close the popped modal directly (Back already removed the browser entry).
   useEffect(() => {
-    modalHistory.install((id) => stackInstance.close(id))
+    modalHistory.install((id) => void stackInstance.requestClose(id))
   }, [modalHistory, stackInstance])
 
-  // Mark closing (fires onClose); the modal's leave transition drives remove().
-  // A UI close of a history-tracked modal also rolls back its browser entry.
-  const close = useCallback(
-    (id: string) => {
-      if (modalHistory.tracks(id)) {
-        modalHistory.release(id)
+  // A UI close of a history-tracked modal also rolls back its browser entry; the
+  // modal's leave transition drives remove().
+  const requestClose = useCallback(
+    (id: string, options?: CloseOptions) => {
+      try {
+        return stackInstance.requestClose(id, options)
+      } finally {
+        // Also when a callback of the app threw: the modal closed all the same.
+        if (!stackInstance.get(id)?.isOpen) modalHistory.release(id)
       }
-      stackInstance.close(id)
     },
     [stackInstance, modalHistory]
   )
-  const closeAll = useCallback(() => stackInstance.closeAll(), [stackInstance])
+  const close = useCallback(
+    (id: string, options?: CloseOptions) => void requestClose(id, options),
+    [requestClose]
+  )
+  const closeAll = useCallback(() => {
+    for (const entry of [...stackInstance.getSnapshot()].reverse()) {
+      if (!requestClose(entry.id)) return
+    }
+  }, [stackInstance, requestClose])
   const remove = useCallback((id: string) => stackInstance.remove(id), [stackInstance])
 
   /**
@@ -171,22 +199,27 @@ export function ModalStackProvider({
       }
 
       options.onStart?.()
+      const { signal } = pages
       try {
         const current = pageRef.current
         // Serve from the prefetch cache when available (and unexpired).
         const key = PrefetchCache.key(href, options.method, options.data)
         const payload =
           cacheRef.current.get(key) ??
-          (await requestModal(client, {
-            href,
-            method: options.method,
-            data: options.data,
-            headers: options.headers,
-            currentComponent: current.component,
-            version: current.version,
-            redirectUrl: current.url,
-            queryStringArrayFormat: options.queryStringArrayFormat,
-          }))
+          (await requestModal(
+            client,
+            {
+              href,
+              method: options.method,
+              data: options.data,
+              headers: options.headers,
+              currentComponent: current.component,
+              version: current.version,
+              redirectUrl: current.url,
+              queryStringArrayFormat: options.queryStringArrayFormat,
+            },
+            signal
+          ))
 
         const entry = stackInstance.push(payload, {
           url: href,
@@ -208,6 +241,10 @@ export function ModalStackProvider({
         options.onSuccess?.()
         return entry
       } catch (error) {
+        // The page it was being opened from is gone: cancelled, not failed.
+        if (signal.aborted) {
+          throw error
+        }
         // Redirect / version mismatch: navigate instead of treating it as an error.
         if (error instanceof ModalLocationError) {
           if (error.hard && typeof window !== 'undefined') {
@@ -230,7 +267,7 @@ export function ModalStackProvider({
         throw error
       }
     },
-    [client, stackInstance, modalHistory]
+    [client, stackInstance, modalHistory, pages, doNavigate]
   )
 
   const reload = useCallback(
@@ -276,60 +313,6 @@ export function ModalStackProvider({
     [client, stackInstance]
   )
 
-  /**
-   * Deep-link / direct-access: a modal present in the page props (server sent
-   * `props.modal` on a full page load) is pushed onto the stack. Closing it
-   * navigates back to its redirect URL so the browser URL stays clean.
-   */
-  const pageModal = page.props?.modal as ModalResponsePayload | undefined
-  useEffect(() => {
-    /**
-     * A real navigation (URL change) closes any open modals. This handles e.g.
-     * a successful form submit that redirects to a page without a modal. Cleared
-     * silently (no onClose) since we're already on the new page.
-     */
-    const previous = prevPageRef.current
-    prevPageRef.current = { url: page.url, modalKey: pageModal?.key }
-    const navigated = previous !== undefined && previous.url !== page.url
-    if (navigated) {
-      stackInstance.reset()
-    }
-
-    /**
-     * An instant visit can drag the modal we were just showing onto the new
-     * page (it travels as a shared prop). Adopting it would re-open a modal the
-     * user has navigated away from.
-     */
-    if (isCarriedOverPageModal(navigated, pageModal?.key, previous)) {
-      return
-    }
-
-    if (!pageModal || !pageModal.key || stackInstance.get(pageModal.key)) {
-      return
-    }
-
-    /**
-     * If the top modal is the same one re-rendered (same component + backdrop) —
-     * e.g. a validation redirect-back re-rendered the modal route with a fresh
-     * key — update it in place instead of stacking a duplicate. This keeps the
-     * modal mounted (form state preserved) and surfaces the new `errors`.
-     */
-    const top = stackInstance.top
-    if (top && top.component === pageModal.component && top.baseUrl === pageModal.baseUrl) {
-      stackInstance.updateProps(top.id, pageModal.props)
-      return
-    }
-
-    stackInstance.push(pageModal, {
-      url: pageRef.current.url,
-      onClose: () => {
-        if (pageModal.redirectUrl) {
-          doNavigate(pageModal.redirectUrl)
-        }
-      },
-    })
-  }, [page.url, pageModal, stackInstance, doNavigate])
-
   const value: ModalStackContextValue = {
     stack,
     page,
@@ -344,6 +327,7 @@ export function ModalStackProvider({
     navigate: doNavigate,
     prefetchNavigate: doPrefetchNavigate,
     syncPage,
+    instance: stackInstance,
   }
 
   return <ModalStackContext.Provider value={value}>{children}</ModalStackContext.Provider>

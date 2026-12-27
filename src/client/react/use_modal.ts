@@ -2,7 +2,7 @@
  * adonis-inertia-modal — React client
  */
 
-import type { ModalEntry, ModalOptions } from '../core/types.ts'
+import type { CloseOptions, ModalEntry, ModalOptions } from '../core/types.ts'
 import { useModalIndex, useModalStack, type ModalStackContextValue } from './context.ts'
 import type { ReloadOptions } from './types.ts'
 
@@ -16,7 +16,8 @@ export interface UseModalReturn {
   isOpen: boolean
   index: number
   onTopOfStack: boolean
-  close: () => void
+  /** `onBeforeClose` may refuse; `close({ force: true })` does not ask. Fits `onClick` as is. */
+  close: { (): void; (options: CloseOptions): void }
   reload: (options?: ReloadOptions) => Promise<void>
   emit: (event: string, ...args: unknown[]) => void
   on: (event: string, callback: (...args: unknown[]) => void) => () => void
@@ -41,7 +42,7 @@ function createModalInstance(entry: ModalEntry, ctx: ModalStackContextValue): Us
     isOpen: entry.isOpen,
     index: entry.index,
     onTopOfStack: entry.onTopOfStack,
-    close: () => ctx.close(entry.id),
+    close: (options?: CloseOptions) => ctx.close(entry.id, options),
     reload: (options) => ctx.reload(entry.id, options),
     emit: (event, ...args) => entry.emitter.emit(event, ...args),
     on: (event, callback) => entry.emitter.on(event, callback),

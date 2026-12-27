@@ -3,31 +3,33 @@
  *
  * Orchestrates the network side of opening/reloading a modal: issue the
  * controlled partial request and extract the modal payload. The HTTP client is
- * injected (Inertia's axios in the app, a fake in tests).
+ * injected (Inertia's own in the app, a fake in tests).
  */
 
 import { buildModalRequest, parseModalPayload, type BuildModalRequestParams } from './request.ts'
-import type { ModalResponsePayload } from './types.ts'
+import type { HttpMethod, ModalResponsePayload } from './types.ts'
 
 export interface HttpResponseLike {
   data: unknown
   status?: number
   /** Response headers, lowercased keys (e.g. `x-inertia-location`). */
   headers?: Record<string, string>
-  /** Whether the request followed one or more redirects (fetch `Response.redirected`). */
+  /** Whether the request followed a redirect to another page. */
   redirected?: boolean
-  /** Final URL after redirects (fetch `Response.url`). */
+  /** Final URL after redirects. */
   url?: string
 }
 
 export interface HttpClientLike {
   request(config: {
     url: string
-    method: string
+    method: HttpMethod
     data: Record<string, unknown> | undefined
     params: Record<string, unknown> | undefined
     headers: Record<string, string>
     queryStringArrayFormat?: 'brackets' | 'indices'
+    /** Aborted when the page the modal is being opened from is left. */
+    signal?: AbortSignal
   }): Promise<HttpResponseLike>
 }
 
@@ -50,13 +52,26 @@ export class ModalLocationError extends Error {
 /**
  * Request a modal from the server and return its payload (`props.modal`).
  * Throws `ModalLocationError` when the response is a redirect / version mismatch
- * (so the caller can navigate), or a generic Error when it simply isn't a modal.
+ * (so the caller can navigate), the client's own error when the request failed
+ * (Inertia's carries `response.status`), or a generic Error when the answer simply
+ * isn't a modal.
  */
 export async function requestModal(
   client: HttpClientLike,
-  params: BuildModalRequestParams
+  params: BuildModalRequestParams,
+  signal?: AbortSignal
 ): Promise<ModalResponsePayload> {
-  const response = await client.request(buildModalRequest(params))
+  let failure: unknown
+  const response = await client
+    .request({ ...buildModalRequest(params), signal })
+    .catch((error: { response?: HttpResponseLike } | undefined) => {
+      // Inertia's client rejects on any status >= 400, a version mismatch included.
+      if (!error?.response) throw error
+      failure = error
+      return error.response
+    })
+  signal?.throwIfAborted()
+
   const payload = parseModalPayload(response.data)
 
   if (payload) {
@@ -68,6 +83,10 @@ export async function requestModal(
   const location = headers['x-inertia-location'] ?? headers['X-Inertia-Location']
   if (location) {
     throw new ModalLocationError(location, true)
+  }
+
+  if (failure) {
+    throw failure
   }
 
   // A followed redirect (e.g. an expired session bounced to /login) → visit there.

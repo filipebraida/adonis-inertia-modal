@@ -11,8 +11,12 @@
  */
 
 export class ModalHistory {
-  #ids: string[] = []
+  #entries: { id: string; href: string }[] = []
+  #rollback = 0
   #suppressNextPop = false
+  #restoringPage = false
+  /** What was tracked before the page that came in the current task. */
+  #beforePage: { id: string; href: string }[] | null = null
   #installed = false
   #closeModal: ((id: string) => void) | null = null
 
@@ -30,7 +34,7 @@ export class ModalHistory {
   }
 
   tracks(id: string): boolean {
-    return this.#ids.includes(id)
+    return this.#entries.some((entry) => entry.id === id)
   }
 
   /** Push a history entry for a modal opened with `history: true`. */
@@ -38,34 +42,73 @@ export class ModalHistory {
     if (typeof window === 'undefined') {
       return
     }
-    this.#ids.push(id)
-    const state = window.history.state
-    window.history.pushState({ ...(state ?? {}), aimModalId: id }, '', window.location.href)
+    const { href } = window.location
+    this.#restoringPage = false
+    this.#entries.push({ id, href })
+    window.history.pushState({ ...(window.history.state ?? {}), aimModalId: id }, '', href)
   }
 
   /**
    * A tracked modal was closed via the UI (button/Esc/backdrop): roll its
-   * browser entry back. The resulting popstate is suppressed so it doesn't
-   * close the modal a second time.
+   * browser entry back. Modals closed together travel together, so there is a
+   * single popstate, which is suppressed so it doesn't close another modal.
    */
   release(id: string): void {
-    const index = this.#ids.lastIndexOf(id)
-    if (index === -1 || typeof window === 'undefined') {
+    const entry = this.#entries.find((item) => item.id === id)
+    if (!entry) {
       return
     }
-    this.#ids.splice(index, 1)
-    this.#suppressNextPop = true
-    window.history.back()
+    this.#entries = this.#entries.filter((item) => item !== entry)
+    // Another address came in since: going back would undo that navigation.
+    if (window.location.href !== entry.href) {
+      return
+    }
+    this.#rollback += 1
+    if (this.#rollback === 1) {
+      queueMicrotask(() => {
+        const delta = -this.#rollback
+        this.#rollback = 0
+        this.#suppressNextPop = true
+        window.history.go(delta)
+      })
+    }
+  }
+
+  /**
+   * The Inertia page under the modals changed. Unless a refused form brought it,
+   * the entries before it hold an older page: going back there on close would
+   * undo what was just saved, so they are no longer ours to roll back.
+   */
+  pageChanged({ left, refused }: { left: boolean; refused: boolean }): void {
+    // Inertia restoring the page of the entry Back (or a rollback) landed on.
+    if (this.#restoringPage && !left) {
+      this.#restoringPage = false
+      return
+    }
+    this.#restoringPage = false
+    // Inertia may hear of a popstate first and, with React, render the page from
+    // there. That popstate then reaches us in this same task: see #onPopstate.
+    this.#beforePage = left ? [] : this.#entries
+    setTimeout(() => (this.#beforePage = null))
+    if (left || !refused) {
+      this.#entries = []
+    }
   }
 
   #onPopstate = (): void => {
+    if (this.#beforePage) {
+      this.#entries = this.#beforePage
+      this.#beforePage = null
+    } else {
+      this.#restoringPage = true
+    }
     if (this.#suppressNextPop) {
       this.#suppressNextPop = false
       return
     }
-    const id = this.#ids.pop()
-    if (id) {
-      this.#closeModal?.(id)
+    const entry = this.#entries.pop()
+    if (entry) {
+      this.#closeModal?.(entry.id)
     }
   }
 }

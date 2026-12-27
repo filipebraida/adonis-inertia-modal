@@ -2,10 +2,10 @@
  * adonis-inertia-modal — Vue client
  */
 
-import { computed, type ComputedRef } from 'vue'
+import { computed, inject, type ComputedRef } from 'vue'
 
-import type { ModalEntry, ModalOptions } from '../core/types.ts'
-import { useModalIndex, useModalStack, type ModalContext } from './context.ts'
+import type { CloseOptions, ModalEntry, ModalOptions } from '../core/types.ts'
+import { modalEntryIdKey, useModalIndex, useModalStack, type ModalContext } from './context.ts'
 import type { ReloadOptions } from './types.ts'
 
 export interface UseModalReturn {
@@ -18,7 +18,8 @@ export interface UseModalReturn {
   isOpen: boolean
   index: number
   onTopOfStack: boolean
-  close: () => void
+  /** `onBeforeClose` may refuse; `close({ force: true })` does not ask. Fits `@click` as is. */
+  close: { (): void; (options: CloseOptions): void }
   reload: (options?: ReloadOptions) => Promise<void>
   emit: (event: string, ...args: unknown[]) => void
   on: (event: string, callback: (...args: unknown[]) => void) => () => void
@@ -43,7 +44,7 @@ function createModalInstance(entry: ModalEntry, ctx: ModalContext): UseModalRetu
     isOpen: entry.isOpen,
     index: entry.index,
     onTopOfStack: entry.onTopOfStack,
-    close: () => ctx.close(entry.id),
+    close: (options?: CloseOptions) => ctx.close(entry.id, options),
     reload: (options) => ctx.reload(entry.id, options),
     emit: (event, ...args) => entry.emitter.emit(event, ...args),
     on: (event, callback) => entry.emitter.on(event, callback),
@@ -58,6 +59,13 @@ function createModalInstance(entry: ModalEntry, ctx: ModalContext): UseModalRetu
   }
 }
 
+/** Finds the entry of the ModalRenderer this component is in. */
+function useOwnEntry(ctx: ModalContext): () => ModalEntry | undefined {
+  const index = useModalIndex()
+  const id = inject(modalEntryIdKey, undefined)
+  return () => (id ? ctx.stack.value.find((item) => item.id === id) : ctx.stack.value[index])
+}
+
 /**
  * Resolve the modal instance for either a server modal (current render context)
  * or a local modal addressed by `name`. Returns a reactive ref (null when none
@@ -65,7 +73,7 @@ function createModalInstance(entry: ModalEntry, ctx: ModalContext): UseModalRetu
  */
 export function useResolvedModal(name?: string): ComputedRef<UseModalReturn | null> {
   const ctx = useModalStack()
-  const index = useModalIndex()
+  const ownEntry = useOwnEntry(ctx)
 
   // Resolve while the entry EXISTS (not only while isOpen): the <Modal> must
   // stay mounted through its leave transition so it can drive removal.
@@ -75,7 +83,7 @@ export function useResolvedModal(name?: string): ComputedRef<UseModalReturn | nu
       return local ? createModalInstance(local, ctx) : null
     }
 
-    const entry = ctx.stack.value[index]
+    const entry = ownEntry()
     return entry ? createModalInstance(entry, ctx) : null
   })
 }
@@ -86,10 +94,10 @@ export function useResolvedModal(name?: string): ComputedRef<UseModalReturn | nu
  */
 export default function useModal(): ComputedRef<UseModalReturn | null> {
   const ctx = useModalStack()
-  const index = useModalIndex()
+  const ownEntry = useOwnEntry(ctx)
 
   return computed(() => {
-    const entry = ctx.stack.value[index]
+    const entry = ownEntry()
     return entry ? createModalInstance(entry, ctx) : null
   })
 }

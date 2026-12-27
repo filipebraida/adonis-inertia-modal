@@ -42,6 +42,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "quick:test": "node --import=@poppinss/ts-exec --enable-source-maps bin/test.ts",
+    "test:browser": "node --import=@poppinss/ts-exec --enable-source-maps bin/test_browser.ts",
     "pretest": "npm run lint",
     "test": "c8 npm run quick:test",
     "precompile": "npm run lint",
@@ -95,12 +96,14 @@
     "cross-env": "^10.1.0",
     "edge.js": "^6.5.1",
     "eslint": "^10.9.0",
+    "playwright": "^1.66.1",
     "prettier": "^3.9.6",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "release-it": "^19.2.4",
     "tsdown": "^0.22.14",
     "typescript": "~6.0.3",
+    "vite": "^8.2.1",
     "vue": "^3.5.41"
   },
   "peerDependencies": {

@@ -30,9 +30,14 @@ export function mergePresentation(
   return { ...defined, ...entryConfig }
 }
 
+/** A setting of this modal, or the global default (`putConfig`) for its type. */
+function settingOf(config: ModalOptions, isSlideover: boolean, key: string): unknown {
+  return config[key] ?? getConfigByType(isSlideover, key)
+}
+
 export function resolvePanelClasses(config: ModalOptions, isSlideover: boolean): string {
   const pick = (key: string): string => {
-    const value = config[key] ?? getConfigByType(isSlideover, key)
+    const value = settingOf(config, isSlideover, key)
     return typeof value === 'string' ? value : ''
   }
 
@@ -46,4 +51,33 @@ export function resolvePanelClasses(config: ModalOptions, isSlideover: boolean):
   ]
     .filter(Boolean)
     .join(' ')
+}
+
+/**
+ * Everything the <dialog> needs to render: the opener's config, over the
+ * `<Modal>` props, over the global config.
+ */
+export function resolvePresentation(
+  componentProps: Record<string, unknown>,
+  entryConfig: ModalOptions
+) {
+  const config = mergePresentation(componentProps, entryConfig)
+  const isSlideover = config.slideover === true
+  const setting = (key: string) => settingOf(config, isSlideover, key)
+  const position = setting('position')
+
+  return {
+    dialogClass: [
+      'im-dialog',
+      isSlideover ? 'im-slideover' : 'im-modal',
+      typeof position === 'string' && position ? `im-position-${position}` : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
+    panelClass: resolvePanelClasses(config, isSlideover),
+    showCloseButton: setting('closeButton') !== false,
+    closeLabel: String(setting('closeLabel')),
+    closeExplicitly: setting('closeExplicitly') === true,
+    closeOnClickOutside: setting('closeOnClickOutside') !== false,
+  }
 }

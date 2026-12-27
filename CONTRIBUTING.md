@@ -13,14 +13,18 @@ cd adonis-inertia-modal
 pnpm install
 ```
 
-That is the whole setup — the test suite runs a DOM under Node via
-`@happy-dom/global-registrator`, so there is no browser or example app to
-boot for the automated checks.
+The main suite runs a DOM under Node via `@happy-dom/global-registrator`, so it
+needs no browser. The browser suite does; install its browsers once:
+
+```sh
+pnpm exec playwright install chromium firefox webkit
+```
 
 ## The checks
 
 ```sh
 npm run quick:test   # the suite, no coverage — what you want while iterating
+npm run test:browser # the browser suite, on Chromium, Firefox and WebKit
 npm test             # lint + suite + coverage report
 npm run lint         # eslint (includes prettier)
 npm run format       # prettier --write, fixes most lint complaints
@@ -28,7 +32,8 @@ npm run typecheck    # tsc --noEmit
 npm run build        # tsdown bundle + declarations
 ```
 
-CI runs lint, typecheck and the suite on Ubuntu and Windows. Run
+CI runs lint, typecheck and the suite on Ubuntu and Windows, and the browser
+suite on Ubuntu. Run
 `npm run lint` and `npm run quick:test` before pushing and you will rarely be
 surprised.
 
@@ -39,6 +44,7 @@ npm run quick:test -- --files="vue"
 npm run quick:test -- --groups="vue | portal container"
 npm run quick:test -- --tests="opens a modal from within a modal (stacked)"
 npm run quick:test -- --failed
+BROWSERS=chromium npm run test:browser -- --groups="browser | chromium | vue"
 ```
 
 ## How the package is laid out
@@ -50,6 +56,8 @@ src/client/react/       React adapter
 src/client/vue/         Vue 3 adapter
 providers/              the AdonisJS provider that adds inertia.modal()
 tests/                  Japa specs, mirroring the layout above
+tests/browser/          the same scenarios for React and Vue in real browsers
+tests/types/            what apps may write against the public types
 ```
 
 Two things worth knowing before you change client code:
@@ -72,6 +80,9 @@ decision gets made.
 Every behaviour change wants a test. The suite uses
 [Japa](https://japa.dev) with `@japa/assert`; client tests use
 `@testing-library/react` and `@vue/test-utils`.
+
+Esc, focus, layout and history are the browser's own: happy-dom does not have
+them, so test those in `tests/browser/`.
 
 A test that guards against a regression should **fail without your fix**.
 Check it: stash the source change, run the test, confirm it goes red, restore.

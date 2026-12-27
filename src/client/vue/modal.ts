@@ -4,6 +4,7 @@
 
 import {
   defineComponent,
+  getCurrentInstance,
   h,
   onBeforeUnmount,
   onMounted,
@@ -11,24 +12,25 @@ import {
   ref,
   shallowRef,
   watch,
+  type PropType,
 } from 'vue'
 
-import { getConfigByType } from '../core/config.ts'
-import { mergePresentation, resolvePanelClasses } from '../core/presentation.ts'
+import { dialogListeners, leaveDialog, openDialog } from '../core/dialog.ts'
+import { resolvePresentation } from '../core/presentation.ts'
 import { lockBodyScroll } from '../core/scroll_lock.ts'
-import { leaveDurationMs } from '../core/transition.ts'
 import { useModalStack } from './context.ts'
 import { modalContainerKey } from './modal_container_context.ts'
 import { useResolvedModal } from './use_modal.ts'
 
 /**
  * Renders the modal using a native <dialog> element, which gives us focus
- * trapping, the top-layer/backdrop and Esc handling for free. Esc and
- * backdrop-clicks are gated by the `closeExplicitly` / `closeOnClickOutside`
- * config. Body scroll is locked while any modal is open.
+ * trapping, the top-layer/backdrop and Esc handling for free (see
+ * core/dialog.ts). Body scroll is locked while any modal is open.
  *
  * The default slot is a scoped slot receiving the modal instance:
  * `<Modal v-slot="{ props, close }">…</Modal>`.
+ *
+ * `aria-label`, `aria-labelledby` and `aria-describedby` go to the <dialog>.
  */
 export const Modal = defineComponent({
   name: 'Modal',
@@ -42,6 +44,8 @@ export const Modal = defineComponent({
     // per-modal config (ModalLink `config`) still wins. Default undefined so an
     // unset prop falls through to the opener config / global config.
     closeButton: { type: Boolean, default: undefined },
+    /** Accessible name of the close button. */
+    closeLabel: { type: String, default: undefined },
     closeExplicitly: { type: Boolean, default: undefined },
     closeOnClickOutside: { type: Boolean, default: undefined },
     slideover: { type: Boolean, default: undefined },
@@ -49,199 +53,133 @@ export const Modal = defineComponent({
     position: { type: String, default: undefined },
     paddingClasses: { type: String, default: undefined },
     panelClasses: { type: String, default: undefined },
+    /**
+     * `@before-close`: asked before the modal closes, whatever way; return false to
+     * keep it open. Close it later with `close({ force: true })`, which does not ask.
+     * A prop because `emit` would drop what the listener returns.
+     */
+    onBeforeClose: { type: Function as PropType<() => boolean | void>, default: undefined },
   },
   emits: ['close'],
-  setup(props, { slots, emit }) {
+  setup(props, { slots, emit, attrs }) {
     const modal = useResolvedModal(props.name)
-    const stack = useModalStack()
+    const { instance, remove } = useModalStack()
+    const component = getCurrentInstance()!
     const dialog = ref<HTMLDialogElement | null>(null)
     // The panel element, exposed to descendants via useModalContainer() so
     // popovers can portal inside the top-layer. See modal_container_context.ts.
     const panel = shallowRef<HTMLElement | null>(null)
     provide(modalContainerKey, panel)
 
-    let closed = false
     let unlockScroll: (() => void) | null = null
-    let keydownHandler: ((event: KeyboardEvent) => void) | null = null
-    let leaveTimer: ReturnType<typeof setTimeout> | null = null
-
-    const handleClose = () => {
-      if (closed) return
-      closed = true
-      emit('close')
-      modal.value?.close()
+    let cancelLeave: (() => void) | null = null
+    const releaseScroll = () => {
+      unlockScroll?.()
+      unlockScroll = null
     }
 
-    // Open the native dialog. Driven from onMounted (below) for the initial open
-    // — NOT an immediate watcher — because an immediate watch fires synchronously
-    // during setup, before the dialog ref is attached, so showModal() would be
-    // skipped and never re-run (isOpen stays true).
-    const openDialog = () => {
-      const el = dialog.value
-      if (!el || el.open) return
-      if (typeof el.showModal === 'function') {
-        el.showModal()
-        // Ensure focus lands inside the dialog.
-        if (!el.contains(document.activeElement)) {
-          el.querySelector<HTMLElement>(
-            '[autofocus], button, [href], input, select, textarea'
-          )?.focus()
-        }
-      } else {
-        el.open = true // jsdom/happy-dom fallback
-      }
-    }
-
-    // When marked closing, play the leave transition (if any) on the panel, then
-    // close the native dialog (top-layer/focus unwind) and remove the entry
-    // (fires onAfterLeave). Synchronous when no transition is defined.
-    const playLeave = (id: string) => {
-      const el = dialog.value
-      const finish = () => {
-        if (el?.open) {
-          if (typeof el.close === 'function') el.close()
-          else el.open = false
-        }
-        stack.remove(id)
-      }
-      const ms = el ? leaveDurationMs(el, panel.value) : 0
-      if (ms <= 0) {
-        finish()
+    // The page a deep-linked modal closes to may unmount this first, and `emit`
+    // does nothing from then on.
+    const notifyClose = () => {
+      if (!component.isUnmounted) {
+        emit('close')
         return
       }
-      el?.setAttribute('data-leaving', '')
-      leaveTimer = setTimeout(finish, ms + 20)
+      const listeners = component.vnode.props?.onClose as (() => void) | (() => void)[] | undefined
+      for (const listener of [listeners ?? []].flat()) listener()
     }
 
     watch(
-      () => modal.value?.isOpen ?? false,
-      (isOpen) => {
-        if (isOpen) {
-          openDialog()
-        } else if (modal.value) {
-          playLeave(modal.value.id)
-        }
-      },
-      { flush: 'post' }
-    )
-
-    // Close on Esc for the top-most modal (unless closeExplicitly). Handled at
-    // the document level so it works regardless of where focus currently is.
-    watch(
-      () => modal.value?.onTopOfStack ?? false,
-      (isTop) => {
-        if (typeof document === 'undefined') return
-        if (keydownHandler) {
-          document.removeEventListener('keydown', keydownHandler)
-          keydownHandler = null
-        }
-        if (isTop) {
-          keydownHandler = (event: KeyboardEvent) => {
-            if (event.key === 'Escape' && modal.value?.config.closeExplicitly !== true) {
-              event.preventDefault()
-              handleClose()
-            }
-          }
-          document.addEventListener('keydown', keydownHandler)
-        }
+      () => modal.value?.id,
+      (id, _previous, onCleanup) => {
+        if (!id) return
+        const detach = instance?.attach(id, () => ({
+          onBeforeClose: props.onBeforeClose,
+          onClose: notifyClose,
+        }))
+        if (detach) onCleanup(detach)
       },
       { immediate: true }
     )
 
-    // Lock body scroll while open; ref-counted so stacked modals restore the
-    // original value only once the last one closes. Also drive the initial open
-    // here, where the dialog ref is guaranteed attached.
-    onMounted(() => {
-      unlockScroll = lockBodyScroll()
-      if (modal.value?.isOpen) openDialog()
-    })
+    // Scroll is locked from here and not from onMounted: a local <Modal> is
+    // mounted with its page, long before it opens.
+    const open = () => {
+      if (!dialog.value) return
+      unlockScroll ??= lockBodyScroll()
+      openDialog(dialog.value)
+    }
+
+    // When marked closing, play the leave transition, then remove the entry
+    // (fires onAfterLeave).
+    const leave = (id: string) => {
+      cancelLeave = leaveDialog(dialog.value, panel.value, () => {
+        releaseScroll()
+        remove(id)
+      })
+    }
+
+    const show = (isOpen: boolean) => {
+      if (isOpen) open()
+      else if (modal.value) leave(modal.value.id)
+    }
+    watch(() => modal.value?.isOpen ?? false, show, { flush: 'post' })
+    // Drives the initial state — NOT an immediate watcher, which would run during
+    // setup, before the dialog ref is attached.
+    onMounted(() => show(modal.value?.isOpen ?? false))
 
     onBeforeUnmount(() => {
-      unlockScroll?.()
-      if (leaveTimer) clearTimeout(leaveTimer)
-      if (typeof document !== 'undefined' && keydownHandler) {
-        document.removeEventListener('keydown', keydownHandler)
-      }
+      releaseScroll()
+      cancelLeave?.()
     })
 
     return () => {
       const m = modal.value
       if (!m) return null
 
-      // The opener's per-modal config wins over the page's <Modal> props.
-      const config = mergePresentation(
-        {
-          closeButton: props.closeButton,
-          closeExplicitly: props.closeExplicitly,
-          closeOnClickOutside: props.closeOnClickOutside,
-          slideover: props.slideover,
-          maxWidth: props.maxWidth,
-          position: props.position,
-          paddingClasses: props.paddingClasses,
-          panelClasses: props.panelClasses,
-        },
-        m.config
-      )
-
-      const isSlideover = config.slideover === true
-      const position = typeof config.position === 'string' ? config.position : undefined
-      const dialogClass = [
-        'im-dialog',
-        isSlideover ? 'im-slideover' : 'im-modal',
-        position ? `im-position-${position}` : '',
-      ]
-        .filter(Boolean)
-        .join(' ')
-
-      const closeExplicitly = config.closeExplicitly === true
-      const closeOnClickOutside = config.closeOnClickOutside !== false
-      // Shown unless turned off by the <Modal> prop, the opener's config, or the
-      // global config (putConfig) for this modal type.
-      const showCloseButton =
-        config.closeButton !== false && getConfigByType(isSlideover, 'closeButton') !== false
+      const { name, onBeforeClose, ...presentation } = props
+      const view = resolvePresentation(presentation, m.config)
 
       return h(
         'dialog',
         {
           'ref': dialog,
-          'class': dialogClass,
+          'class': view.dialogClass,
           'data-modal-id': m.id,
           'data-modal-index': m.index,
-          // Esc on a modal dialog fires `cancel`. Prevent the native auto-close
-          // so we own the lifecycle, then close ourselves (unless closeExplicitly).
-          'onCancel': (event: Event) => {
-            event.preventDefault()
-            if (!closeExplicitly) handleClose()
-          },
-          // Clicking the backdrop lands on the <dialog> element itself.
-          'onClick': (event: MouseEvent) => {
-            if (event.target === dialog.value && closeOnClickOutside && !closeExplicitly) {
-              handleClose()
-            }
-          },
+          'aria-label': attrs['aria-label'] as string | undefined,
+          'aria-labelledby': attrs['aria-labelledby'] as string | undefined,
+          'aria-describedby': attrs['aria-describedby'] as string | undefined,
+          ...dialogListeners({
+            closeExplicitly: view.closeExplicitly,
+            closeOnClickOutside: view.closeOnClickOutside,
+            isOpen: () => instance?.get(m.id)?.isOpen === true,
+            close: m.close,
+          }),
         },
         [
           h(
             'div',
             {
               ref: panel,
-              class: resolvePanelClasses(config, isSlideover),
+              class: view.panelClass,
               onClick: (event: MouseEvent) => event.stopPropagation(),
             },
             [
-              showCloseButton
+              slots.default?.(m),
+              // After the content, so that opening the modal focuses the content first.
+              view.showCloseButton
                 ? h(
                     'button',
                     {
                       'type': 'button',
                       'class': 'im-close-button',
-                      'aria-label': 'Close',
-                      'onClick': handleClose,
+                      'aria-label': view.closeLabel,
+                      'onClick': () => m.close(),
                     },
                     '×'
                   )
                 : null,
-              slots.default?.(m),
             ]
           ),
         ]

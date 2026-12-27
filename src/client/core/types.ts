@@ -45,6 +45,25 @@ export interface ModalEntry {
   emitter: EventEmitter
   onClose?: () => void
   onAfterLeave?: () => void
+  /** Set on a deep-linked modal, which closes by leaving its address. */
+  leave?: (hooks: LeaveHooks) => void
+}
+
+/** Tell the stack whether the visit that closes a deep-linked modal is on its way. */
+export interface LeaveHooks {
+  onStart: () => void
+  onFinish: () => void
+}
+
+export interface CloseOptions {
+  /** Close without asking `onBeforeClose`: the exit was already agreed to. */
+  force?: boolean
+}
+
+/** What the <Modal> on screen has to say about its own closing. */
+export interface ModalHandlers {
+  onBeforeClose?: () => boolean | void
+  onClose?: () => void
 }
 
 export interface PushOptions {
@@ -54,4 +73,5 @@ export interface PushOptions {
   config?: ModalOptions
   onClose?: () => void
   onAfterLeave?: () => void
+  leave?: (hooks: LeaveHooks) => void
 }

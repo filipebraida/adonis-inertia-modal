@@ -4,7 +4,8 @@
 
 import { createContext, useContext, type ComponentType } from 'react'
 
-import type { ModalEntry } from '../core/types.ts'
+import type { ModalStack } from '../core/stack.ts'
+import type { CloseOptions, ModalEntry } from '../core/types.ts'
 import type { PageInfo, PrefetchOptions, ReloadOptions, VisitOptions } from './types.ts'
 
 export interface ModalStackContextValue {
@@ -14,9 +15,12 @@ export interface ModalStackContextValue {
   visit: (href: string, options?: VisitOptions) => Promise<ModalEntry>
   /** Programmatic alias of visit() for opening a modal from code. */
   visitModal: (href: string, options?: VisitOptions) => Promise<ModalEntry>
-  /** Mark a modal as closing (isOpen=false, fires onClose). Removal is deferred. */
-  close: (id: string) => void
-  /** Close every open modal (top-most first). */
+  /**
+   * Ask a modal to close: `onBeforeClose` may refuse, unless forced. A deep-linked
+   * one closes by navigating, once the page changes. Removal is deferred.
+   */
+  close: (id: string, options?: CloseOptions) => void
+  /** Close every open modal, top-most first, stopping at the first one that refuses. */
   closeAll: () => void
   /** Remove a closed modal from the stack (fires onAfterLeave). Called by the UI after its leave transition. */
   remove: (id: string) => void
@@ -29,6 +33,8 @@ export interface ModalStackContextValue {
   prefetchNavigate: (url: string, options?: { cacheFor?: number }) => void
   /** Feed the current Inertia page into the provider (called by ModalRoot). */
   syncPage: (page: PageInfo) => void
+  /** @internal The stack behind this context, for <Modal> to bind its callbacks to. */
+  instance?: ModalStack
 }
 
 export const ModalStackContext = createContext<ModalStackContextValue | null>(null)

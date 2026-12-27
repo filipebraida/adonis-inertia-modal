@@ -4,7 +4,7 @@
 
 import { defineComponent, h, provide, shallowRef, watch, type Component } from 'vue'
 
-import { modalIndexKey, useModalStack } from './context.ts'
+import { modalEntryIdKey, modalIndexKey, useModalStack } from './context.ts'
 
 /**
  * Resolves the component for one stack entry (by name) and renders it, providing
@@ -21,6 +21,8 @@ export const ModalRenderer = defineComponent({
     const component = shallowRef<Component | null>(null)
 
     provide(modalIndexKey, props.index)
+    const id = ctx.stack.value[props.index]?.id
+    if (id) provide(modalEntryIdKey, id)
 
     watch(
       () => ctx.stack.value[props.index]?.component,

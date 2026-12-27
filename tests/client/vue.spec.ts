@@ -9,7 +9,7 @@ import {
   type VNode,
 } from 'vue'
 
-import { modal as modalPlugin } from '../../src/client/vue/plugin.ts'
+import { createModalContext, modal as modalPlugin } from '../../src/client/vue/plugin.ts'
 import { ModalRoot } from '../../src/client/vue/modal_root.ts'
 import { ModalLink } from '../../src/client/vue/modal_link.ts'
 import { Modal } from '../../src/client/vue/modal.ts'
@@ -17,10 +17,16 @@ import { Deferred } from '../../src/client/vue/deferred.ts'
 import { HeadlessModal } from '../../src/client/vue/headless_modal.ts'
 import { useModalStack } from '../../src/client/vue/context.ts'
 import { useModalContainer } from '../../src/client/vue/modal_container_context.ts'
-import useModal from '../../src/client/vue/use_modal.ts'
+import useModal, { type UseModalReturn } from '../../src/client/vue/use_modal.ts'
 import { putConfig, resetConfig } from '../../src/client/core/config.ts'
 import type { HttpClientLike } from '../../src/client/core/open.ts'
 import type { PageInfo } from '../../src/client/vue/types.ts'
+
+/** Esc as the browser hands it to the top-most <dialog>: happy-dom does not derive it from the key. */
+function pressEsc() {
+  const dialogs = document.querySelectorAll('dialog')
+  dialogs[dialogs.length - 1].dispatchEvent(new Event('cancel', { cancelable: true }))
+}
 
 /** A page component that renders as a modal and exposes a close button. */
 const ShowUser = defineComponent({
@@ -187,7 +193,7 @@ test.group('vue | ModalLink + ModalRoot', (group) => {
     await clickText(wrapper, 'Open')
     await tick()
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    pressEsc()
     await tick()
     assert.notInclude(wrapper.text(), 'User: Jane')
   })
@@ -199,8 +205,8 @@ test.group('vue | deep-link (page props modal)', (group) => {
   })
 
   test('renders a modal present in the page props and navigates on close', async ({ assert }) => {
-    let navigatedTo: string | null = null
-    const { wrapper } = mountApp({
+    const visited: string[] = []
+    const { wrapper, page } = mountApp({
       page: {
         component: 'users/index',
         url: '/users/1',
@@ -214,7 +220,7 @@ test.group('vue | deep-link (page props modal)', (group) => {
           },
         },
       },
-      navigate: (url) => (navigatedTo = url),
+      navigate: (url) => void visited.push(url),
     })
 
     await tick()
@@ -222,8 +228,13 @@ test.group('vue | deep-link (page props modal)', (group) => {
 
     await clickText(wrapper, 'close-modal')
     await tick()
+    assert.deepEqual(visited, ['/users'])
+    // The visit may still fail: the modal goes when the page does.
+    assert.include(wrapper.text(), 'User: Deep')
+
+    Object.assign(page, { url: '/users', props: {} })
+    await tick()
     assert.notInclude(wrapper.text(), 'User: Deep')
-    assert.equal(navigatedTo, '/users')
   })
 
   test('a re-rendered deep-link modal updates in place (no duplicate)', async ({ assert }) => {
@@ -539,6 +550,35 @@ test.group('vue | local modals', (group) => {
     await clickText(wrapper, 'x')
     await tick()
     assert.notInclude(wrapper.text(), 'msg: Sure?')
+
+    // The same <Modal> serves the next openings.
+    for (const opening of ['second', 'third']) {
+      await clickText(wrapper, 'open-local')
+      await tick()
+      await wrapper.find('.im-close-button').trigger('click')
+      await tick()
+      assert.notInclude(wrapper.text(), 'msg: Sure?', opening)
+    }
+  })
+
+  test('a page that only defines a local modal can still be scrolled', async ({ assert }) => {
+    const { wrapper } = mountApp({
+      ui: () =>
+        h('div', [
+          h(ModalLink, { href: '#confirm' }, { default: () => 'open' }),
+          h(Modal, { name: 'confirm' }, { default: () => 'Sure?' }),
+        ]),
+    })
+    await tick()
+    assert.equal(document.body.style.overflow, '')
+
+    await clickText(wrapper, 'open')
+    await tick()
+    assert.equal(document.body.style.overflow, 'hidden')
+
+    pressEsc()
+    await tick()
+    assert.equal(document.body.style.overflow, '')
   })
 })
 
@@ -736,7 +776,7 @@ test.group('vue | prefetch & close behaviors', (group) => {
     await tick()
     assert.include(wrapper.text(), 'User: B')
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    pressEsc()
     await wrapper.find('.im-dialog').trigger('click')
     await tick()
     assert.include(wrapper.text(), 'User: B') // still open
@@ -1203,5 +1243,320 @@ test.group('vue | portal container', (group) => {
     await tick()
 
     assert.equal(document.querySelector('[data-testid="inner-probe"]')?.textContent, '1')
+  })
+})
+
+test.group('vue | closing contract', (group) => {
+  group.each.teardown(() => {
+    wrappers.splice(0).forEach((w) => w.unmount())
+    resetConfig()
+  })
+
+  /** Opens a link modal whose page is `<Modal v-bind="props">`; `log` records its callbacks. */
+  async function openWith(
+    props: Record<string, unknown> | ((log: string[]) => Record<string, unknown>),
+    link: Record<string, unknown> = {}
+  ) {
+    const log: string[] = []
+    const given = typeof props === 'function' ? props(log) : props
+    const Page = defineComponent({
+      setup: () => () =>
+        h(
+          Modal,
+          { onClose: () => void log.push('onClose'), ...given },
+          {
+            default: ({ close }: UseModalReturn) => [
+              h('span', 'body'),
+              h('input', { type: 'file', id: 'file' }),
+              h('button', { type: 'button', onClick: close }, 'close-prop'),
+              h('button', { type: 'button', onClick: () => close({ force: true }) }, 'force'),
+            ],
+          }
+        ),
+    })
+    const { wrapper } = mountApp({
+      component: Page,
+      ui: () =>
+        h(
+          ModalLink,
+          {
+            href: '/m',
+            onClose: () => void log.push('opener onClose'),
+            onAfterLeave: () => void log.push('onAfterLeave'),
+            ...link,
+          },
+          { default: () => 'open' }
+        ),
+    })
+    await clickText(wrapper, 'open')
+    await tick()
+    const isOpen = () => wrapper.text().includes('body')
+    return { log, wrapper, isOpen, dialog: document.querySelector('dialog')! }
+  }
+
+  test('every way out asks onBeforeClose once, and force does not', async ({ assert }) => {
+    const { log, wrapper, dialog, isOpen } = await openWith((entries) => ({
+      onBeforeClose: () => {
+        entries.push('onBeforeClose')
+        return false
+      },
+    }))
+    const ways: Record<string, () => unknown> = {
+      button: () => wrapper.find('.im-close-button').trigger('click'),
+      prop: () => clickText(wrapper, 'close-prop'),
+      esc: pressEsc,
+      backdrop: () => dialog.click(),
+    }
+    for (const [name, leave] of Object.entries(ways)) {
+      log.length = 0
+      await leave()
+      await tick()
+      assert.deepEqual(log, ['onBeforeClose'], name)
+      assert.isTrue(isOpen(), name)
+    }
+
+    log.length = 0
+    await clickText(wrapper, 'force')
+    await tick()
+    assert.isFalse(isOpen())
+    assert.deepEqual(log, ['onClose', 'opener onClose', 'onAfterLeave'])
+  })
+
+  test('@before-close keeps the return value of a template handler', async ({ assert }) => {
+    let allow = false
+    const template = (handler: string) =>
+      defineComponent({
+        components: { Modal },
+        setup: () => ({ guard: () => allow }),
+        template: `<Modal @before-close="${handler}">body</Modal>`,
+      })
+    for (const handler of ['guard', 'guard()', '() => guard()']) {
+      allow = false
+      const { wrapper } = mountApp({
+        component: template(handler),
+        ui: () => h(ModalLink, { href: '/m' }, { default: () => 'open' }),
+      })
+      await clickText(wrapper, 'open')
+      await tick()
+      pressEsc()
+      await tick()
+      assert.include(wrapper.text(), 'body', handler)
+      allow = true
+      pressEsc()
+      await tick()
+      assert.notInclude(wrapper.text(), 'body', handler)
+    }
+  })
+
+  test('@close runs when the page closes it by itself', async ({ assert }) => {
+    const { log, wrapper, isOpen } = await openWith({})
+    await clickText(wrapper, 'close-prop')
+    await tick()
+    assert.isFalse(isOpen())
+    assert.deepEqual(log, ['onClose', 'opener onClose', 'onAfterLeave'])
+  })
+
+  test('the browser closing the <dialog> by itself is asked too', async ({ assert }) => {
+    let allow = false
+    const { dialog, isOpen } = await openWith({ onBeforeClose: () => allow })
+    dialog.close()
+    await tick()
+    assert.isTrue(dialog.open)
+
+    allow = true
+    dialog.close()
+    await tick()
+    assert.isFalse(isOpen())
+  })
+
+  test('closeExplicitly on the page holds against Esc and the browser', async ({ assert }) => {
+    const { dialog, isOpen } = await openWith({ closeExplicitly: true })
+    pressEsc()
+    await tick()
+    assert.isTrue(isOpen())
+    dialog.close()
+    await tick()
+    assert.isTrue(dialog.open)
+    assert.isTrue(isOpen())
+  })
+
+  test('a cancel from inside (a file picker) is not for the modal', async ({ assert }) => {
+    const { isOpen } = await openWith({})
+    document
+      .querySelector('#file')!
+      .dispatchEvent(new Event('cancel', { bubbles: true, cancelable: true }))
+    await tick()
+    assert.isTrue(isOpen())
+  })
+
+  /** Opens one modal per name, in order; `refuses` names the one that does not close. */
+  async function openStack(names: string[], refuses?: string) {
+    let stack!: ReturnType<typeof useModalStack>
+    const { wrapper } = mountApp({
+      client: {
+        request: async ({ url }) => ({
+          data: { props: { modal: { component: url.slice(1), props: {}, key: url } } },
+        }),
+      },
+      resolve: async (name) =>
+        defineComponent({
+          setup: () => () =>
+            h(Modal, { onBeforeClose: () => name !== refuses }, { default: () => `page ${name}` }),
+        }),
+      ui: () =>
+        h(
+          defineComponent({
+            setup() {
+              stack = useModalStack()
+              return () => null
+            },
+          })
+        ),
+    })
+    for (const name of names) {
+      await stack.visit(`/${name}`)
+      await tick()
+    }
+    return { stack, wrapper }
+  }
+
+  test('closeAll() stops at the first refusal, keeping what is under it', async ({ assert }) => {
+    const { stack, wrapper } = await openStack(['bottom', 'middle', 'top'], 'middle')
+    stack.closeAll()
+    await tick()
+    assert.notInclude(wrapper.text(), 'page top')
+    assert.include(wrapper.text(), 'page middle')
+    assert.include(wrapper.text(), 'page bottom')
+  })
+
+  test('an onClose that throws still closes the modal and takes its history entry back', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { go } = window.history
+    const travelled: unknown[] = []
+    window.history.go = (delta) => void travelled.push(delta)
+    cleanup(() => void (window.history.go = go))
+    const modals = createModalContext({
+      resolveComponent: async () => ({}),
+      httpClient: {
+        request: async () => ({
+          data: { props: { modal: { component: 'page', props: {}, key: 'k1' } } },
+        }),
+      },
+    })
+    const onClose = () => {
+      throw new Error('from the app')
+    }
+    await modals.visit('/page', { history: true, onClose })
+
+    assert.throws(() => modals.close('k1'), 'from the app')
+    assert.isFalse(modals.stack.value[0].isOpen)
+    await tick()
+    assert.deepEqual(travelled, [-1])
+  })
+
+  test('closing a modal under another one keeps the one on top', async ({ assert }) => {
+    const { stack, wrapper } = await openStack(['under', 'over'])
+    stack.close('/under')
+    await tick()
+    assert.notInclude(wrapper.text(), 'page under')
+    assert.include(wrapper.text(), 'page over')
+    assert.isTrue(document.querySelector('dialog')!.open)
+  })
+
+  test('names the dialog and its close button', async ({ assert }) => {
+    const { dialog } = await openWith({
+      'closeLabel': 'Fechar',
+      'aria-labelledby': 'title',
+      'aria-describedby': 'text',
+      'aria-label': 'Edit',
+    })
+    assert.equal(dialog.getAttribute('aria-labelledby'), 'title')
+    assert.equal(dialog.getAttribute('aria-describedby'), 'text')
+    assert.equal(dialog.getAttribute('aria-label'), 'Edit')
+    assert.isNotNull(dialog.querySelector('button[aria-label="Fechar"]'))
+  })
+
+  test('putConfig sets the defaults of closing, position and label', async ({ assert }) => {
+    putConfig({ slideover: { closeLabel: 'Fechar', closeOnClickOutside: false } })
+    putConfig('slideover.position', 'left')
+    const { dialog, isOpen } = await openWith({ slideover: true })
+    assert.isTrue(dialog.classList.contains('im-position-left'))
+    assert.isNotNull(dialog.querySelector('button[aria-label="Fechar"]'))
+    dialog.click()
+    await tick()
+    assert.isTrue(isOpen())
+
+    putConfig('slideover.closeExplicitly', true)
+    wrappers.splice(0).forEach((w) => w.unmount())
+    const reopened = await openWith({ slideover: true })
+    pressEsc()
+    await tick()
+    assert.isTrue(reopened.isOpen())
+  })
+
+  test('the opener and the page win over putConfig', async ({ assert }) => {
+    putConfig('modal.closeExplicitly', true)
+    const { isOpen } = await openWith({}, { config: { closeExplicitly: false } })
+    pressEsc()
+    await tick()
+    assert.isFalse(isOpen())
+  })
+
+  test('the close button comes after the content', async ({ assert }) => {
+    const { dialog } = await openWith({})
+    const focusable = [...dialog.querySelectorAll('input, button')]
+    assert.isTrue(focusable.at(-1)!.classList.contains('im-close-button'))
+  })
+})
+
+test.group('vue | opening and the page', (group) => {
+  group.each.teardown(() => {
+    wrappers.splice(0).forEach((w) => w.unmount())
+  })
+
+  test('an opening still on its way when the page is left does not show', async ({ assert }) => {
+    let answer!: (response: { data: unknown }) => void
+    const errors: unknown[] = []
+    const { wrapper, page } = mountApp({
+      client: { request: () => new Promise((resolve) => (answer = resolve)) },
+      ui: () =>
+        h(
+          ModalLink,
+          { href: '/m', onError: (error: unknown) => void errors.push(error) },
+          { default: ({ loading }: { loading: boolean }) => (loading ? 'loading' : 'open') }
+        ),
+    })
+    await clickText(wrapper, 'open')
+    await tick()
+    assert.include(wrapper.text(), 'loading')
+
+    page.url = '/other'
+    await tick()
+    answer({ data: { props: { modal: { component: 'm', props: { name: 'Late' }, key: 'k' } } } })
+    await tick()
+
+    assert.include(wrapper.text(), 'open')
+    assert.notInclude(wrapper.text(), 'User: Late')
+    assert.deepEqual(errors, [])
+  })
+
+  test('a refused form that comes back spelled another way keeps the modal', async ({ assert }) => {
+    const { wrapper, page } = mountApp({
+      page: { component: 'users/index', url: '/users?roles[]=a', version: '1', props: {} },
+      client: clientReturning({ component: 'm', props: { name: 'Jane' }, key: 'k' }),
+      ui: () => h(ModalLink, { href: '/m' }, { default: () => 'open' }),
+    })
+    await clickText(wrapper, 'open')
+    await tick()
+
+    Object.assign(page, { url: '/users?roles%5B0%5D=a', props: { errors: { name: 'short' } } })
+    await tick()
+    assert.include(wrapper.text(), 'User: Jane')
+
+    Object.assign(page, { url: '/users?roles%5B0%5D=b', props: {} })
+    await tick()
+    assert.notInclude(wrapper.text(), 'User: Jane')
   })
 })

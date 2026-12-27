@@ -31,7 +31,9 @@ export const HeadlessModal = defineComponent({
       () => (modal.value && !modal.value.isOpen ? modal.value.id : null),
       (id) => {
         if (id) stack.remove(id)
-      }
+      },
+      // It may have been closed while its page was still being resolved.
+      { immediate: true }
     )
 
     return () => {

@@ -6,6 +6,8 @@
 
 export interface ModalTypeConfig {
   closeButton: boolean
+  /** Accessible name of the close button (default 'Close'). */
+  closeLabel?: string
   closeExplicitly: boolean
   closeOnClickOutside: boolean
   maxWidth: string
@@ -22,11 +24,18 @@ export interface ModalConfig {
   slideover: ModalTypeConfig
 }
 
+/** What `putConfig` takes: any part of the config; the rest is kept. */
+export type ModalConfigInput = Partial<Omit<ModalConfig, 'modal' | 'slideover'>> & {
+  modal?: Partial<ModalTypeConfig>
+  slideover?: Partial<ModalTypeConfig>
+}
+
 export const defaultConfig: ModalConfig = {
   type: 'modal',
   navigate: false,
   modal: {
     closeButton: true,
+    closeLabel: 'Close',
     closeExplicitly: false,
     closeOnClickOutside: true,
     maxWidth: '2xl',
@@ -36,6 +45,7 @@ export const defaultConfig: ModalConfig = {
   },
   slideover: {
     closeButton: true,
+    closeLabel: 'Close',
     closeExplicitly: false,
     closeOnClickOutside: true,
     maxWidth: 'md',
@@ -52,7 +62,7 @@ export class Config {
     this.#config = structuredClone(defaultConfig)
   }
 
-  put(key: string | Partial<ModalConfig>, value?: unknown): void {
+  put(key: string | ModalConfigInput, value?: unknown): void {
     if (typeof key === 'object') {
       // Merge onto the CURRENT config (not defaults) so successive puts
       // accumulate and omitted keys are preserved.
@@ -96,7 +106,7 @@ export class Config {
 const configInstance = new Config()
 
 export const resetConfig = (): void => configInstance.reset()
-export const putConfig = (key: string | Partial<ModalConfig>, value?: unknown): void =>
+export const putConfig = (key: string | ModalConfigInput, value?: unknown): void =>
   configInstance.put(key, value)
 export const getConfig = (key?: string): unknown => configInstance.get(key)
 export const getConfigByType = (isSlideover: boolean, key: string): unknown =>

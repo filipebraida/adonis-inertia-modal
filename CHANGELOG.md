@@ -3,6 +3,68 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- **Esc:** it closes what is open inside the modal (a select, a popover, a nested
+  dialog) before the modal itself. Repeated Esc no longer gets past
+  `closeExplicitly`, nor leaves the stack holding a modal the browser had closed.
+- **Deep links:** a close that fails (offline, 403, 500, cancelled) no longer takes
+  the modal and what was typed in it. The modal leaves when the backdrop arrives.
+- **Validation:** a refused form no longer closes the modal when the server writes
+  the query string another way (`roles[]=a` → `roles[0]=a`) or drops it on the way
+  back. Other parameters still close it.
+- **`history`:** closing after a successful submit no longer goes back over the saved
+  page; closing several modals goes back once; Back closes the modal in Vue even
+  when its page is remounted.
+- **`redirectUrl`:** it is never the modal's own URL, which made a deep-linked modal
+  open again on close after a refused form.
+- **CSRF:** a modal opened with `POST`, `PUT`, `PATCH` or `DELETE` sends the token.
+- **Late answers:** an opening still in progress when the page is left is cancelled
+  instead of opening its modal over the next page.
+- **Callbacks:** `onClose` of `<Modal>` runs whichever way the modal closes, the
+  render-prop `close` and `closeAll()` included, and before the opener's. A callback
+  that throws no longer leaves the closed modal on screen.
+- **`putConfig`:** `closeExplicitly`, `closeOnClickOutside` and `position` now take
+  effect, and the documented partial `modal`/`slideover` objects
+  type-check.
+- **Vue:** a local modal can be closed with its close button every time it opens, and
+  no longer locks the page's scroll while closed; closing a modal beneath another
+  keeps the one on top.
+- **Layout:** long content is readable from its first line, and the panel fits a
+  320px screen.
+
+### Added
+
+- `onBeforeClose` on `<Modal>` (`@before-close` in Vue): return `false` to keep it open.
+- `close({ force: true })`, which does not ask.
+- `closeLabel` (also in `putConfig`), and `aria-label`, `aria-labelledby` and
+  `aria-describedby` on the dialog.
+- `--im-*` CSS variables for the backdrop and the panel.
+
+### Changed
+
+What an app may notice, with no change to its code:
+
+- Modals are fetched with Inertia's own HTTP client instead of `fetch`. Its
+  `http.onRequest`, `onResponse` and `onError` handlers now see these requests, hover
+  prefetches included; tests that stub `fetch` should pass an `httpClient`.
+- A status of 400 or above rejects with Inertia's error (`error.response.status`)
+  instead of a generic one.
+- A redirect to a page that is not Inertia's is reported to `onError` instead of
+  being visited.
+- `onClose` of `<Modal>` used to be skipped when the app itself called `close()`. If
+  yours does something the code around `close()` already does, it now happens twice.
+- A deep-linked modal has no leave transition, and its `onClose` runs once the
+  backdrop arrives.
+- Focus starts on the content: the close button now comes after it in the document.
+- Esc is handled through the dialog's `cancel` event. Tests that dispatch a `keydown`
+  should dispatch `cancel` on the `<dialog>`, or use a real browser.
+- A deep-linked modal waits for its backdrop to close, so a story or a test that builds
+  the page by hand must answer the visit to `redirectUrl`.
+- The panel no longer has a minimum width of 340px (380px for slideovers).
+
 ## 1.0.0 — 2026-08-22
 
 First stable release. React and Vue 3 support.

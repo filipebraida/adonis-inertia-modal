@@ -1,10 +1,10 @@
 import { test } from '@japa/runner'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 import { ModalStackProvider } from '../../src/client/react/modal_stack_provider.tsx'
 import { ModalRoot } from '../../src/client/react/modal_root.tsx'
-import { ModalLink } from '../../src/client/react/modal_link.tsx'
-import { Modal } from '../../src/client/react/modal.tsx'
+import { ModalLink, type ModalLinkProps } from '../../src/client/react/modal_link.tsx'
+import { Modal, type ModalProps } from '../../src/client/react/modal.tsx'
 import { Deferred } from '../../src/client/react/deferred.tsx'
 import { HeadlessModal } from '../../src/client/react/headless_modal.tsx'
 import { useModalStack } from '../../src/client/react/context.ts'
@@ -13,6 +13,12 @@ import useModal from '../../src/client/react/use_modal.ts'
 import { putConfig, resetConfig } from '../../src/client/core/config.ts'
 import type { HttpClientLike } from '../../src/client/core/open.ts'
 import type { PageInfo } from '../../src/client/react/types.ts'
+
+/** Esc as the browser hands it to the top-most <dialog>: happy-dom does not derive it from the key. */
+function pressEsc() {
+  const dialogs = document.querySelectorAll('dialog')
+  fireEvent(dialogs[dialogs.length - 1], new Event('cancel', { cancelable: true }))
+}
 
 /** A page component that renders as a modal and exposes a close button. */
 function ShowUser(props: { name?: string }) {
@@ -126,7 +132,7 @@ test.group('react | ModalLink + ModalRoot', (group) => {
     fireEvent.click(screen.getByText('Open'))
     await screen.findByText('User: Jane')
 
-    fireEvent.keyDown(document, { key: 'Escape' })
+    pressEsc()
     await waitFor(() => assert.isNull(screen.queryByText('User: Jane')))
   })
 })
@@ -135,28 +141,32 @@ test.group('react | deep-link (page props modal)', (group) => {
   group.each.teardown(() => cleanup())
 
   test('renders a modal present in the page props and navigates on close', async ({ assert }) => {
-    let navigatedTo: string | null = null
-    renderApp({
-      page: {
-        ...basePage,
-        url: '/users/1',
-        props: {
-          modal: {
-            component: 'users/show',
-            props: { name: 'Deep' },
-            key: 'deep1',
-            redirectUrl: '/users',
-          },
-        },
-      },
-      navigate: (url) => (navigatedTo = url),
-    })
-
-    assert.isNotNull(await screen.findByText('User: Deep'))
+    const visited: string[] = []
+    const app = (page: PageInfo) => (
+      <ModalStackProvider
+        httpClient={clientReturning(null)}
+        resolveComponent={async () => ShowUser as never}
+        navigate={(url) => void visited.push(url)}
+      >
+        <ModalRoot usePageHook={() => page} />
+      </ModalStackProvider>
+    )
+    const modal = {
+      component: 'users/show',
+      props: { name: 'Deep' },
+      key: 'deep1',
+      redirectUrl: '/users',
+    }
+    const { rerender } = render(app({ ...basePage, url: '/users/1', props: { modal } }))
+    await screen.findByText('User: Deep')
 
     fireEvent.click(screen.getByText('close-modal'))
+    assert.deepEqual(visited, ['/users'])
+    // The visit may still fail: the modal goes when the page does.
+    assert.isNotNull(screen.queryByText('User: Deep'))
+
+    rerender(app(basePage))
     await waitFor(() => assert.isNull(screen.queryByText('User: Deep')))
-    assert.equal(navigatedTo, '/users')
   })
 
   test('a re-rendered deep-link modal updates in place (no duplicate)', async ({ assert }) => {
@@ -734,7 +744,7 @@ test.group('react | close behaviors', (group) => {
     fireEvent.click(screen.getByText('Open'))
     await screen.findByText('User: B')
 
-    fireEvent.keyDown(document, { key: 'Escape' })
+    pressEsc()
     fireEvent.click(container.querySelector('.im-dialog')!)
     assert.isNotNull(screen.queryByText('User: B')) // still open
 
@@ -780,11 +790,11 @@ test.group('react | close behaviors', (group) => {
     fireEvent.click(await screen.findByText('open-b'))
     await screen.findByText('Modal B')
 
-    fireEvent.keyDown(document, { key: 'Escape' })
+    pressEsc()
     await waitFor(() => assert.isNull(screen.queryByText('Modal B'))) // top closed
     assert.isNotNull(screen.queryByText('open-b')) // parent still open
 
-    fireEvent.keyDown(document, { key: 'Escape' })
+    pressEsc()
     await waitFor(() => assert.isNull(screen.queryByText('open-b'))) // parent closed
   })
 })
@@ -1223,5 +1233,319 @@ test.group('react | portal container', (group) => {
     fireEvent.click(screen.getByText('Open inner'))
     // The inner modal has index=1 in the stack; the outer index=0.
     await waitFor(() => assert.equal(screen.getByTestId('inner-probe').textContent, '1'))
+  })
+})
+
+test.group('react | closing contract', (group) => {
+  group.each.teardown(() => {
+    cleanup()
+    resetConfig()
+  })
+
+  /** Opens a link modal whose page is `<Modal {...props}>`; `log` records its callbacks. */
+  async function openWith(
+    props: Partial<ModalProps> | ((log: string[]) => Partial<ModalProps>),
+    link: Partial<ModalLinkProps> = {}
+  ) {
+    const log: string[] = []
+    const given = typeof props === 'function' ? props(log) : props
+    function Page() {
+      return (
+        <Modal onClose={() => log.push('onClose')} {...given}>
+          {({ close }) => (
+            <>
+              <span>body</span>
+              <input type="file" aria-label="file" />
+              <button type="button" onClick={close}>
+                close-prop
+              </button>
+              <button type="button" onClick={() => close({ force: true })}>
+                force
+              </button>
+            </>
+          )}
+        </Modal>
+      )
+    }
+    renderApp({
+      component: Page,
+      ui: (
+        <ModalLink
+          href="/m"
+          onClose={() => log.push('opener onClose')}
+          onAfterLeave={() => log.push('onAfterLeave')}
+          {...link}
+        >
+          open
+        </ModalLink>
+      ),
+    })
+    fireEvent.click(screen.getByText('open'))
+    await screen.findByText('body')
+    return { log, dialog: document.querySelector('dialog')! }
+  }
+  const isOpen = () => screen.queryByText('body') !== null
+
+  test('every way out asks onBeforeClose once, and force does not', async ({ assert }) => {
+    const { log, dialog } = await openWith((entries) => ({
+      onBeforeClose: () => {
+        entries.push('onBeforeClose')
+        return false
+      },
+    }))
+    const ways: Record<string, () => void> = {
+      button: () => fireEvent.click(document.querySelector('.im-close-button')!),
+      prop: () => fireEvent.click(screen.getByText('close-prop')),
+      esc: pressEsc,
+      backdrop: () => fireEvent.click(dialog),
+    }
+    for (const [name, leave] of Object.entries(ways)) {
+      log.length = 0
+      leave()
+      assert.deepEqual(log, ['onBeforeClose'], name)
+      assert.isTrue(isOpen(), name)
+    }
+
+    log.length = 0
+    fireEvent.click(screen.getByText('force'))
+    await waitFor(() => assert.isFalse(isOpen()))
+    assert.deepEqual(log, ['onClose', 'opener onClose', 'onAfterLeave'])
+  })
+
+  test('<Modal onClose> runs when the page closes it by itself', async ({ assert }) => {
+    const { log } = await openWith({})
+    fireEvent.click(screen.getByText('close-prop'))
+    await waitFor(() => assert.isFalse(isOpen()))
+    assert.deepEqual(log, ['onClose', 'opener onClose', 'onAfterLeave'])
+  })
+
+  test('the browser closing the <dialog> by itself is asked too', async ({ assert }) => {
+    let allow = false
+    const { dialog } = await openWith({ onBeforeClose: () => allow })
+    dialog.close()
+    assert.isTrue(dialog.open)
+
+    allow = true
+    dialog.close()
+    await waitFor(() => assert.isFalse(isOpen()))
+  })
+
+  test('closeExplicitly holds even when the browser closes the <dialog>', async ({ assert }) => {
+    const { dialog } = await openWith({ closeExplicitly: true })
+    dialog.close()
+    assert.isTrue(dialog.open)
+    assert.isTrue(isOpen())
+  })
+
+  test('a cancel from inside (a file picker) is not for the modal', async ({ assert }) => {
+    await openWith({})
+    fireEvent(
+      screen.getByLabelText('file'),
+      new Event('cancel', { bubbles: true, cancelable: true })
+    )
+    assert.isTrue(isOpen())
+  })
+
+  test('closeAll() stops at the first refusal, keeping what is under it', async ({ assert }) => {
+    let stack: ReturnType<typeof useModalStack>
+    const page = (name: string, refuse = false) =>
+      function Page() {
+        stack = useModalStack()
+        return <Modal onBeforeClose={() => !refuse}>{name}</Modal>
+      }
+    const pages = { bottom: page('bottom'), middle: page('middle', true), top: page('top') }
+    renderApp({
+      client: {
+        request: async ({ url }) => ({
+          data: { props: { modal: { component: url.slice(1), props: {}, key: url } } },
+        }),
+      },
+      resolve: async (name) => pages[name as keyof typeof pages],
+      ui: Object.keys(pages).map((name) => (
+        <ModalLink key={name} href={`/${name}`}>
+          {`open ${name}`}
+        </ModalLink>
+      )),
+    })
+    for (const name of Object.keys(pages)) {
+      fireEvent.click(screen.getByText(`open ${name}`))
+      await screen.findByText(name)
+    }
+
+    act(() => stack.closeAll())
+    await waitFor(() => assert.isNull(screen.queryByText('top')))
+    assert.isNotNull(screen.queryByText('middle'))
+    assert.isNotNull(screen.queryByText('bottom'))
+  })
+
+  test('an onClose that throws still closes the modal and takes its history entry back', async ({
+    assert,
+    cleanup,
+  }) => {
+    const { go } = window.history
+    const travelled: unknown[] = []
+    window.history.go = (delta) => void travelled.push(delta)
+    cleanup(() => void (window.history.go = go))
+    let close: () => void
+    function Page() {
+      close = useModal()!.close
+      return (
+        <Modal
+          onClose={() => {
+            throw new Error('from the app')
+          }}
+        >
+          content
+        </Modal>
+      )
+    }
+    renderApp({
+      client: {
+        request: async () => ({
+          data: { props: { modal: { component: 'page', props: {}, key: 'k1' } } },
+        }),
+      },
+      resolve: async () => Page,
+      ui: (
+        <ModalLink href="/page" history>
+          open
+        </ModalLink>
+      ),
+    })
+    fireEvent.click(screen.getByText('open'))
+    await screen.findByText('content')
+
+    assert.throws(() => act(() => close()), 'from the app')
+    await waitFor(() => assert.isNull(screen.queryByText('content')))
+    assert.deepEqual(travelled, [-1])
+  })
+
+  test('closing a modal under another one keeps the one on top', async ({ assert }) => {
+    let stack: ReturnType<typeof useModalStack>
+    const page = (name: string) =>
+      function Page() {
+        stack = useModalStack()
+        return <Modal>{name}</Modal>
+      }
+    const pages = { under: page('under'), over: page('over') }
+    renderApp({
+      client: {
+        request: async ({ url }) => ({
+          data: { props: { modal: { component: url.slice(1), props: {}, key: url } } },
+        }),
+      },
+      resolve: async (name) => pages[name as keyof typeof pages],
+      ui: Object.keys(pages).map((name) => (
+        <ModalLink key={name} href={`/${name}`}>
+          {`open ${name}`}
+        </ModalLink>
+      )),
+    })
+    for (const name of Object.keys(pages)) {
+      fireEvent.click(screen.getByText(`open ${name}`))
+      await screen.findByText(name)
+    }
+
+    act(() => stack.close('/under'))
+    await waitFor(() => assert.isNull(screen.queryByText('under')))
+    assert.isNotNull(screen.queryByText('over'))
+    assert.isTrue(document.querySelector('dialog')!.open)
+  })
+
+  test('names the dialog and its close button', async ({ assert }) => {
+    const { dialog } = await openWith({
+      'closeLabel': 'Fechar',
+      'aria-labelledby': 'title',
+      'aria-describedby': 'text',
+      'aria-label': 'Edit',
+    })
+    assert.equal(dialog.getAttribute('aria-labelledby'), 'title')
+    assert.equal(dialog.getAttribute('aria-describedby'), 'text')
+    assert.equal(dialog.getAttribute('aria-label'), 'Edit')
+    assert.isNotNull(screen.queryByRole('button', { name: 'Fechar' }))
+  })
+
+  test('putConfig sets the defaults of closing, position and label', async ({ assert }) => {
+    putConfig({ slideover: { closeLabel: 'Fechar', closeOnClickOutside: false } })
+    putConfig('slideover.position', 'left')
+    const { dialog } = await openWith({ slideover: true })
+    assert.isTrue(dialog.classList.contains('im-position-left'))
+    assert.isNotNull(screen.queryByRole('button', { name: 'Fechar' }))
+    fireEvent.click(dialog)
+    assert.isTrue(isOpen())
+
+    putConfig('slideover.closeExplicitly', true)
+    cleanup()
+    await openWith({ slideover: true })
+    pressEsc()
+    assert.isTrue(isOpen())
+  })
+
+  test('the opener and the page win over putConfig', async ({ assert }) => {
+    putConfig('modal.closeExplicitly', true)
+    await openWith({}, { config: { closeExplicitly: false } })
+    pressEsc()
+    await waitFor(() => assert.isFalse(isOpen()))
+  })
+
+  test('the close button comes after the content', async ({ assert }) => {
+    const { dialog } = await openWith({})
+    const focusable = [...dialog.querySelectorAll('input, button')]
+    assert.isTrue(focusable.at(-1)!.classList.contains('im-close-button'))
+  })
+})
+
+test.group('react | opening and the page', (group) => {
+  group.each.teardown(() => cleanup())
+
+  test('an opening still on its way when the page is left does not show', async ({ assert }) => {
+    let answer!: (response: { data: unknown }) => void
+    const errors: unknown[] = []
+    const client: HttpClientLike = { request: () => new Promise((resolve) => (answer = resolve)) }
+    const app = (page: PageInfo) => (
+      <ModalStackProvider httpClient={client} resolveComponent={async () => ShowUser as never}>
+        <ModalLink href="/m" onError={(error) => errors.push(error)}>
+          {({ loading }) => (loading ? 'loading' : 'open')}
+        </ModalLink>
+        <ModalRoot usePageHook={() => page} />
+      </ModalStackProvider>
+    )
+    const { rerender } = render(app(basePage))
+    fireEvent.click(screen.getByText('open'))
+    await screen.findByText('loading')
+
+    rerender(app({ ...basePage, url: '/other' }))
+    answer({ data: { props: { modal: { component: 'm', props: { name: 'Late' }, key: 'k' } } } })
+
+    await screen.findByText('open')
+    assert.isNull(screen.queryByText('User: Late'))
+    assert.deepEqual(errors, [])
+  })
+
+  test('a refused form that comes back spelled another way keeps the modal', async ({ assert }) => {
+    const app = (url: string, errors?: object) => (
+      <ModalStackProvider
+        httpClient={clientReturning({ component: 'm', props: { name: 'Jane' }, key: 'k' })}
+        resolveComponent={async () => ShowUser as never}
+      >
+        <ModalLink href="/m">open</ModalLink>
+        <ModalRoot
+          usePageHook={(
+            (page) => () =>
+              page
+          )({ ...basePage, url, props: errors ? { errors } : {} })}
+        />
+      </ModalStackProvider>
+    )
+    const { rerender } = render(app('/users?roles[]=a'))
+    fireEvent.click(screen.getByText('open'))
+    await screen.findByText('User: Jane')
+
+    rerender(app('/users?roles%5B0%5D=a', { name: 'too short' }))
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    assert.isNotNull(screen.queryByText('User: Jane'))
+
+    rerender(app('/users?roles%5B0%5D=b'))
+    await waitFor(() => assert.isNull(screen.queryByText('User: Jane')))
   })
 })

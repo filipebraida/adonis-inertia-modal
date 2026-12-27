@@ -1,42 +1,133 @@
 /*
  * adonis-inertia-modal — framework-agnostic core
  *
- * Decides whether a `modal` payload found in the page props is genuinely a new
- * modal from the server, or the one we are already showing being dragged along
- * by the client.
+ * Keeps the modal stack in step with the Inertia page under it: whether a page
+ * is another one (which clears the stack), and whether a `modal` payload found in
+ * its props is a new modal from the server or the one already on screen.
  */
 
+import type { ModalHistory } from './history.ts'
+import type { ModalStack } from './stack.ts'
+import type { LeaveHooks, ModalResponsePayload } from './types.ts'
+
 /**
- * A page snapshot as far as modal adoption is concerned. Kept as a single
- * object (rather than two refs) so the URL and the modal key it was seen with
- * can never drift apart.
+ * Whether the page under the modals is another one, given the address of both.
+ *
+ * The server may write the same address another way (`roles[]` / `roles%5B%5D`),
+ * so parameters are compared decoded — their order and repetition do matter. A
+ * hash is not a page.
+ *
+ * `refused` says the page came with validation errors. They do not tell which form
+ * they are from, so they never excuse a different parameter: they only allow for
+ * what a redirect back does to the address the form was sent from.
  */
-export interface PageModalSnapshot {
-  url: string
-  modalKey?: string
+export function hasLeftPage(from: string, to: string, refused: boolean): boolean {
+  if (from === to) {
+    return false
+  }
+  const [a, b] = [new URL(from, 'http://internal'), new URL(to, 'http://internal')]
+  if (a.pathname !== b.pathname) {
+    return true
+  }
+  if (JSON.stringify([...a.searchParams]) === JSON.stringify([...b.searchParams])) {
+    return false
+  }
+  return !(refused && isRedirectBack(a.searchParams, b.searchParams))
 }
 
 /**
- * Inertia v3 instant visits pre-render the destination page with the *current*
- * page's shared props carried forward — `@inertiajs/core` builds the
- * intermediate props from `page.sharedProps`. The modal rides along as a shared
- * prop (the server publishes it via `inertia.share({ modal })`), so `modal` is
- * listed in `sharedProps` and the destination page can arrive still carrying the
- * modal that was on screen before the visit.
- *
- * Left alone, that reads as "the new page has a modal": the URL change resets
- * the stack, the carried-over payload is no longer found in it, and the stale
- * modal gets pushed onto the page the user just navigated to.
- *
- * The tell is the key. `ModalResponse` mints a fresh `key` for every response
- * except a sparse reload of the on-screen modal (which keeps the same URL), so a
- * URL change carrying an *unchanged* key cannot have come from the server — it
- * is the client's carry-over.
+ * AdonisJS's `redirect().back()` drops the query (`forwardQueryString: false`, the
+ * default) or parses it and writes it again. That numbers the arrays, whether they
+ * came as `roles[]=a`, as a repeated `roles=a` or as `roles=a,b`, and brings the
+ * items of each together.
  */
-export function isCarriedOverPageModal(
-  navigated: boolean,
-  incomingKey: string | undefined,
-  previous: PageModalSnapshot | undefined
-): boolean {
-  return navigated && !!incomingKey && incomingKey === previous?.modalKey
+function isRedirectBack(from: URLSearchParams, to: URLSearchParams): boolean {
+  const values = (params: URLSearchParams) => {
+    const byName = new Map<string, string[]>()
+    for (const [key, value] of params) {
+      const name = key.replace(/\[\d*\]/g, '[]').replace(/(\[\])+$/, '')
+      byName.set(name, [...(byName.get(name) ?? []), ...value.split(',')])
+    }
+    return JSON.stringify([...byName].sort(([a], [b]) => (a < b ? -1 : 1)))
+  }
+  return to.toString() === '' || values(from) === values(to)
+}
+
+interface SyncedPage {
+  url: string
+  props: Record<string, unknown>
+}
+
+/** Fed by <ModalRoot> with every Inertia page; the same for React and Vue. */
+export class PageSync {
+  #current: SyncedPage | undefined
+  #opening = new AbortController()
+
+  constructor(
+    private stack: ModalStack,
+    private history: ModalHistory,
+    /** Visit the page a deep-linked modal closes to. */
+    private leave: (url: string, hooks: LeaveHooks) => void
+  ) {}
+
+  /** Aborts when the current page is left: what was being opened from it is not wanted there. */
+  get signal(): AbortSignal {
+    return this.#opening.signal
+  }
+
+  sync(page: SyncedPage): void {
+    const previous = this.#current
+    // <ModalRoot> remounting with its layout, not another page.
+    if (previous && previous.url === page.url && previous.props === page.props) {
+      return
+    }
+    this.#current = { url: page.url, props: page.props }
+
+    const modalOf = (from?: SyncedPage) => from?.props?.modal as ModalResponsePayload | undefined
+    const modal = modalOf(page)
+    const refused = Object.keys(page.props?.errors ?? {}).length > 0
+    const left = previous !== undefined && hasLeftPage(previous.url, page.url, refused)
+
+    // A real navigation closes what was open, e.g. a form that redirects elsewhere.
+    if (left) {
+      this.stack.reset()
+      this.#opening.abort()
+      this.#opening = new AbortController()
+    } else if (!refused && !modal) {
+      this.stack.finishLeaving()
+    }
+    if (previous) {
+      this.history.pageChanged({ left, refused })
+    }
+
+    if (!modal?.key || this.stack.get(modal.key)) {
+      return
+    }
+    // `ModalResponse` mints a fresh key for every modal it sends, so the previous
+    // page's key on this one did not come from the server. Either the modal was
+    // closed here and is still in the props, or an Inertia v3 instant visit carried
+    // it along: those pre-render the destination with the current shared props, and
+    // `modal` is one. Adopting it would reopen a modal the user has left.
+    if (modal.key === modalOf(previous)?.key) {
+      return
+    }
+
+    /**
+     * If the top modal is the same one re-rendered (same component + backdrop) —
+     * e.g. a validation redirect-back re-rendered the modal route with a fresh
+     * key — update it in place instead of stacking a duplicate. This keeps the
+     * modal mounted (form state preserved) and surfaces the new `errors`.
+     */
+    const top = this.stack.top
+    if (top && top.component === modal.component && top.baseUrl === modal.baseUrl) {
+      this.stack.updateProps(top.id, modal.props)
+      return
+    }
+
+    const { redirectUrl } = modal
+    this.stack.push(modal, {
+      url: page.url,
+      leave: redirectUrl ? (hooks) => this.leave(redirectUrl, hooks) : undefined,
+    })
+  }
 }

@@ -3,19 +3,20 @@
  */
 
 import { shallowRef, type App, type Component } from 'vue'
-import { router as inertiaRouter } from '@inertiajs/vue3'
+import { http as inertiaHttp, router as inertiaRouter } from '@inertiajs/vue3'
 
-import { createFetchClient } from '../core/fetch_client.ts'
 import { ModalHistory } from '../core/history.ts'
+import { createInertiaClient } from '../core/inertia_client.ts'
 import { ModalLocationError, requestModal, type HttpClientLike } from '../core/open.ts'
-import { isCarriedOverPageModal, type PageModalSnapshot } from '../core/page_modal.ts'
+import { PageSync } from '../core/page_modal.ts'
 import { PrefetchCache } from '../core/prefetch_cache.ts'
 import { generateId, ModalStack } from '../core/stack.ts'
-import type { ModalEntry, ModalResponsePayload } from '../core/types.ts'
+import type { CloseOptions, ModalEntry } from '../core/types.ts'
 import { modalStackKey, type ModalContext } from './context.ts'
 import type { PageInfo, PrefetchOptions, ReloadOptions, VisitOptions } from './types.ts'
 
 export interface ModalPluginOptions {
+  /** HTTP client used to fetch modals. Defaults to the one Inertia uses. */
   httpClient?: HttpClientLike
   resolveComponent?: (name: string) => Promise<Component>
   navigate?: (url: string) => void
@@ -34,7 +35,7 @@ export function createModalContext(options: ModalPluginOptions = {}): ModalConte
 
   const page = shallowRef<PageInfo>(EMPTY_PAGE)
 
-  const client = options.httpClient ?? createFetchClient()
+  const client = options.httpClient ?? createInertiaClient(inertiaHttp)
   const resolve =
     options.resolveComponent ??
     ((name: string) => inertiaRouter.resolveComponent(name) as Promise<Component>)
@@ -51,17 +52,29 @@ export function createModalContext(options: ModalPluginOptions = {}): ModalConte
 
   const modalHistory = new ModalHistory()
   // Close the popped modal directly (Back already removed the browser entry).
-  modalHistory.install((id) => instance.close(id))
+  modalHistory.install((id) => void instance.requestClose(id))
 
-  // Mark closing (fires onClose); the modal's leave transition drives remove().
-  // A UI close of a history-tracked modal also rolls back its browser entry.
-  const close = (id: string) => {
-    if (modalHistory.tracks(id)) {
-      modalHistory.release(id)
+  // Closes a deep-linked modal; Inertia's visit tells whether it is still on its way.
+  const pages = new PageSync(instance, modalHistory, (url, hooks) =>
+    options.navigate ? options.navigate(url) : void inertiaRouter.visit(url, { ...hooks })
+  )
+
+  // A UI close of a history-tracked modal also rolls back its browser entry; the
+  // modal's leave transition drives remove().
+  const requestClose = (id: string, opts?: CloseOptions) => {
+    try {
+      return instance.requestClose(id, opts)
+    } finally {
+      // Also when a callback of the app threw: the modal closed all the same.
+      if (!instance.get(id)?.isOpen) modalHistory.release(id)
     }
-    instance.close(id)
   }
-  const closeAll = () => instance.closeAll()
+  const close = (id: string, opts?: CloseOptions) => void requestClose(id, opts)
+  const closeAll = () => {
+    for (const entry of [...instance.getSnapshot()].reverse()) {
+      if (!requestClose(entry.id)) return
+    }
+  }
   const remove = (id: string) => instance.remove(id)
 
   const prefetch = async (href: string, opts: PrefetchOptions = {}) => {
@@ -101,21 +114,26 @@ export function createModalContext(options: ModalPluginOptions = {}): ModalConte
     }
 
     opts.onStart?.()
+    const { signal } = pages
     try {
       const current = page.value
       const key = PrefetchCache.key(href, opts.method, opts.data)
       const payload =
         cache.get(key) ??
-        (await requestModal(client, {
-          href,
-          method: opts.method,
-          data: opts.data,
-          headers: opts.headers,
-          currentComponent: current.component,
-          version: current.version,
-          redirectUrl: current.url,
-          queryStringArrayFormat: opts.queryStringArrayFormat,
-        }))
+        (await requestModal(
+          client,
+          {
+            href,
+            method: opts.method,
+            data: opts.data,
+            headers: opts.headers,
+            currentComponent: current.component,
+            version: current.version,
+            redirectUrl: current.url,
+            queryStringArrayFormat: opts.queryStringArrayFormat,
+          },
+          signal
+        ))
 
       const entry = instance.push(payload, {
         url: href,
@@ -132,6 +150,8 @@ export function createModalContext(options: ModalPluginOptions = {}): ModalConte
       opts.onSuccess?.()
       return entry
     } catch (error) {
+      // The page it was being opened from is gone: cancelled, not failed.
+      if (signal.aborted) throw error
       // Redirect / version mismatch: navigate instead of treating it as an error.
       if (error instanceof ModalLocationError) {
         if (error.hard && typeof window !== 'undefined') {
@@ -185,40 +205,10 @@ export function createModalContext(options: ModalPluginOptions = {}): ModalConte
     }
   }
 
-  /**
-   * Fed by ModalRoot whenever the Inertia page changes. Mirrors the React
-   * provider: a real navigation resets the stack; a modal in the page props is
-   * pushed (or updated in place if the top modal is the same one re-rendered).
-   */
-  let prevPage: PageModalSnapshot | undefined
+  /** Fed by ModalRoot whenever the Inertia page changes. */
   const syncPage = (next: PageInfo) => {
-    const pageModal = next.props?.modal as ModalResponsePayload | undefined
-    const previous = prevPage
-    prevPage = { url: next.url, modalKey: pageModal?.key }
-    const navigated = previous !== undefined && previous.url !== next.url
     page.value = next
-    if (navigated) instance.reset()
-
-    /**
-     * An instant visit can drag the modal we were just showing onto the new
-     * page (it travels as a shared prop). Adopting it would re-open a modal the
-     * user has navigated away from.
-     */
-    if (isCarriedOverPageModal(navigated, pageModal?.key, previous)) return
-
-    if (!pageModal || !pageModal.key || instance.get(pageModal.key)) return
-
-    const top = instance.top
-    if (top && top.component === pageModal.component && top.baseUrl === pageModal.baseUrl) {
-      instance.updateProps(top.id, pageModal.props)
-      return
-    }
-    instance.push(pageModal, {
-      url: next.url,
-      onClose: () => {
-        if (pageModal.redirectUrl) navigate(pageModal.redirectUrl)
-      },
-    })
+    pages.sync(next)
   }
 
   return {
@@ -235,6 +225,7 @@ export function createModalContext(options: ModalPluginOptions = {}): ModalConte
     syncPage,
     navigate,
     prefetchNavigate,
+    instance,
   }
 }
 

@@ -1,0 +1,160 @@
+/*
+ * The smallest backend that speaks Inertia's protocol, for the browser suite.
+ * It answers the way AdonisJS does where that matters to a modal: Shield's
+ * XSRF check, and the query of a redirect-back written as `roles[0]=a`.
+ */
+
+import { randomUUID } from 'node:crypto'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { join } from 'node:path'
+import { build, type Rollup } from 'vite'
+
+const VERSION = '1'
+
+function cookies(request: IncomingMessage): Record<string, string> {
+  return Object.fromEntries(
+    (request.headers.cookie ?? '')
+      .split('; ')
+      .filter(Boolean)
+      .map((pair) => pair.split('=') as [string, string])
+  )
+}
+
+async function body(request: IncomingMessage): Promise<Record<string, any>> {
+  let text = ''
+  for await (const chunk of request) text += chunk
+  return text ? JSON.parse(text) : {}
+}
+
+/** Compile a fixture app; answers with its files by path. */
+async function compile(entry: string): Promise<Map<string, string>> {
+  const { output } = (await build({
+    configFile: false,
+    root: join(import.meta.dirname, 'app'),
+    logLevel: 'error',
+    build: {
+      write: false,
+      minify: false,
+      rollupOptions: {
+        input: join(import.meta.dirname, 'app', entry),
+        output: { entryFileNames: 'app.js', assetFileNames: 'app.[ext]' },
+      },
+    },
+  })) as Rollup.RollupOutput
+  return new Map(
+    output.map((file) => [
+      `/${file.fileName}`,
+      file.type === 'chunk' ? file.code : String(file.source),
+    ])
+  )
+}
+
+export async function startServer(adapter: string) {
+  const files = await compile(adapter === 'react' ? 'react.tsx' : 'vue.ts')
+  let saved = 0
+
+  async function handle(request: IncomingMessage, response: ServerResponse) {
+    const url = new URL(request.url!, 'http://localhost')
+    const file = files.get(url.pathname)
+    if (file !== undefined) {
+      const type = url.pathname.endsWith('.css') ? 'text/css' : 'text/javascript'
+      response.writeHead(200, { 'content-type': type }).end(file)
+      return
+    }
+    const address = decodeURI(url.pathname) + url.search
+    const jar = cookies(request)
+    const header = (name: string) => request.headers[name] as string | undefined
+    const input = request.method === 'GET' ? {} : await body(request)
+
+    if (request.method !== 'GET' && header('x-xsrf-token') !== jar['XSRF-TOKEN']) {
+      response.writeHead(403).end('Invalid or expired CSRF token')
+      return
+    }
+
+    const redirect = (location: string, headers = {}) =>
+      response.writeHead(303, { location, ...headers }).end()
+
+    const send = (pageUrl: string, component: string, modal?: Record<string, unknown>) => {
+      const refused = jar.refused === '1'
+      const props: Record<string, unknown> = {
+        saved,
+        errors: refused ? { name: 'Too short' } : {},
+      }
+      if (modal) {
+        props.modal = {
+          baseUrl: '/items',
+          redirectUrl: header('x-inertia-modal-redirect') ?? '/items',
+          key: header('x-inertia-modal-key') ?? randomUUID(),
+          ...modal,
+        }
+      }
+      const page = { component, props, url: pageUrl, version: VERSION }
+      response.setHeader('set-cookie', [
+        `XSRF-TOKEN=${jar['XSRF-TOKEN'] ?? randomUUID()}; Path=/`,
+        'refused=; Max-Age=0; Path=/',
+      ])
+      if (header('x-inertia')) {
+        response.writeHead(200, {
+          'content-type': 'application/json',
+          'x-inertia': 'true',
+          'vary': 'X-Inertia',
+        })
+        response.end(JSON.stringify(page))
+        return
+      }
+      const html = `<!doctype html><html lang="en"><head><title>Fixture</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="stylesheet" href="/app.css"></head><body>
+        <script data-page="app" type="application/json">${JSON.stringify(page).replaceAll('<', '\\u003c')}</script>
+        <div id="app"></div>
+        <script type="module" src="/app.js"></script>
+        </body></html>`
+      response.setHeader('content-type', 'text/html')
+      response.end(html)
+    }
+
+    switch (`${request.method} ${url.pathname}`) {
+      case 'GET /items':
+        return send(address, 'items')
+      case 'GET /other':
+        return send(address, 'other')
+      case 'GET /items/edit':
+        return send(address, 'items', { component: 'edit', props: { name: 'Ada' } })
+      case 'POST /drafts':
+        return send('/items', 'items', { component: 'edit', props: { name: input.name } })
+      case 'GET /items/refused':
+        response.writeHead(403).end('Not allowed')
+        return
+      case 'PUT /items': {
+        if (input.name.length >= 3) {
+          saved += 1
+          return redirect(input.to ?? '/items')
+        }
+        const back = new URL(header('referer')!)
+        const query = [...back.searchParams].map(([key, value], at) =>
+          key.endsWith('[]') ? `${key.slice(0, -2)}[${at}]=${value}` : `${key}=${value}`
+        )
+        // `?dropped` stands for `forwardQueryString: false`, the default in AdonisJS.
+        const isKept = query.length > 0 && !back.searchParams.has('dropped')
+        const location = back.pathname + (isKept ? `?${encodeURI(query.join('&'))}` : '')
+        return redirect(location, { 'set-cookie': 'refused=1; Path=/' })
+      }
+      default:
+        response.writeHead(404).end('Not found')
+    }
+  }
+
+  const server = createServer((request, response) => {
+    handle(request, response).catch((error) => response.writeHead(500).end(String(error?.stack)))
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    close() {
+      server.closeAllConnections()
+      server.close()
+    },
+  }
+}

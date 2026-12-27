@@ -2,12 +2,18 @@
  * adonis-inertia-modal — React client
  */
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type AriaAttributes,
+  type ReactNode,
+} from 'react'
 
-import { getConfigByType } from '../core/config.ts'
-import { mergePresentation, resolvePanelClasses } from '../core/presentation.ts'
+import { dialogListeners, leaveDialog, openDialog } from '../core/dialog.ts'
+import { resolvePresentation } from '../core/presentation.ts'
 import { lockBodyScroll } from '../core/scroll_lock.ts'
-import { leaveDurationMs } from '../core/transition.ts'
 import { useModalStack } from './context.ts'
 import { ModalContainerContext } from './modal_container_context.ts'
 import { useResolvedModal, type UseModalReturn } from './use_modal.ts'
@@ -15,6 +21,8 @@ import { useResolvedModal, type UseModalReturn } from './use_modal.ts'
 /** Presentation overrides a modal page can declare on itself (the opener's config still wins). */
 export interface ModalPresentationProps {
   closeButton?: boolean
+  /** Accessible name of the close button. */
+  closeLabel?: string
   closeExplicitly?: boolean
   closeOnClickOutside?: boolean
   slideover?: boolean
@@ -24,29 +32,41 @@ export interface ModalPresentationProps {
   panelClasses?: string
 }
 
-export interface ModalProps extends ModalPresentationProps {
+/** What names and describes the <dialog> to assistive technology. */
+type DialogLabels = Pick<AriaAttributes, 'aria-label' | 'aria-labelledby' | 'aria-describedby'>
+
+export interface ModalProps extends ModalPresentationProps, DialogLabels {
   children: ReactNode | ((modal: UseModalReturn) => ReactNode)
   /** When set, this is a local (client-only) modal opened via href="#name". */
   name?: string
+  /**
+   * Asked before the modal closes, whatever way: return false to keep it open.
+   * Close it later with `close({ force: true })`, which does not ask.
+   */
+  onBeforeClose?: () => boolean | void
+  /** The modal closed. */
   onClose?: () => void
 }
 
 /**
  * Renders the modal using a native <dialog> element, which gives us focus
- * trapping, the top-layer/backdrop and Esc handling for free. Esc and
- * backdrop-clicks are gated by the `closeExplicitly` / `closeOnClickOutside`
- * config. Body scroll is locked while any modal is open.
+ * trapping, the top-layer/backdrop and Esc handling for free (see
+ * core/dialog.ts). Body scroll is locked while any modal is open.
  */
 function ModalShell({
   modal,
   children,
+  onBeforeClose,
   onClose,
+  labels,
   presentation,
 }: {
   modal: UseModalReturn
+  labels: DialogLabels
   presentation: ModalPresentationProps
-} & Pick<ModalProps, 'children' | 'onClose'>) {
+} & Pick<ModalProps, 'children' | 'onBeforeClose' | 'onClose'>) {
   const dialogRef = useRef<HTMLDialogElement | null>(null)
+  const panelRef = useRef<HTMLDivElement | null>(null)
   const [panelEl, setPanelEl] = useState<HTMLDivElement | null>(null)
   // Callback ref: setState so consumers of useModalContainer() re-render once
   // the panel is in the DOM. A plain ref would leave them with the initial
@@ -56,147 +76,70 @@ function ModalShell({
   // pointerdown) leaves the follow-up `click` bubbling straight to the dialog,
   // which reads it as a backdrop click and closes the modal.
   const setPanelNode = useCallback((node: HTMLDivElement | null) => {
+    panelRef.current = node
     setPanelEl(node)
   }, [])
-  const { remove } = useModalStack()
+  const { remove, instance } = useModalStack()
 
-  // The opener's per-modal config wins over the page's <Modal> props.
-  const config = mergePresentation(presentation as Record<string, unknown>, modal.config)
-  const closeExplicitly = config.closeExplicitly === true
-  const closeOnClickOutside = config.closeOnClickOutside !== false
-  const closedRef = useRef(false)
+  const callbacks = useRef({ onBeforeClose, onClose })
+  callbacks.current = { onBeforeClose, onClose }
+  useEffect(() => instance?.attach(modal.id, () => callbacks.current), [instance, modal.id])
 
-  const handleClose = () => {
-    if (closedRef.current) {
-      return
-    }
-    closedRef.current = true
-    onClose?.()
-    modal.close()
-  }
-
-  // Open the native dialog and move focus into it.
   useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog || !modal.isOpen || dialog.open) {
-      return
-    }
-    if (typeof dialog.showModal === 'function') {
-      dialog.showModal()
-      // Ensure focus lands inside the dialog (some browsers keep it on the trigger).
-      if (!dialog.contains(document.activeElement)) {
-        dialog
-          .querySelector<HTMLElement>('[autofocus], button, [href], input, select, textarea')
-          ?.focus()
-      }
-    } else {
-      dialog.open = true // jsdom/happy-dom fallback
+    if (modal.isOpen && dialogRef.current) {
+      openDialog(dialogRef.current)
     }
   }, [modal.isOpen])
 
-  // When marked closing, play the leave transition (if any) on the panel, then
-  // close the native dialog (proper top-layer/focus unwind) and remove the entry
-  // (fires onAfterLeave). Removal is synchronous when no transition is defined.
+  // When marked closing, play the leave transition, then remove the entry (fires
+  // onAfterLeave).
   useEffect(() => {
     if (modal.isOpen) {
       return
     }
-    const dialog = dialogRef.current
-    const panel = dialog?.querySelector<HTMLElement>('.im-panel') ?? null
-    const finish = () => {
-      if (dialog?.open) {
-        try {
-          dialog.close()
-        } catch {
-          dialog.open = false
-        }
-      }
-      remove(modal.id)
-    }
-    const ms = dialog ? leaveDurationMs(dialog, panel) : 0
-    if (ms <= 0) {
-      finish()
-      return
-    }
-    dialog?.setAttribute('data-leaving', '')
-    const timer = setTimeout(finish, ms + 20)
-    return () => clearTimeout(timer)
+    return leaveDialog(dialogRef.current, panelRef.current, () => remove(modal.id))
   }, [modal.isOpen, modal.id, remove])
-
-  // Close on Esc for the top-most modal (unless closeExplicitly). Handled at the
-  // document level so it works regardless of where focus currently is.
-  useEffect(() => {
-    if (!modal.onTopOfStack || typeof document === 'undefined') {
-      return
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !closeExplicitly) {
-        event.preventDefault()
-        handleClose()
-      }
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modal.onTopOfStack, closeExplicitly])
 
   // Lock body scroll while open; ref-counted so stacked modals restore the
   // original value only once the last one closes.
   useEffect(() => lockBodyScroll(), [])
 
-  const isSlideover = config.slideover === true
-  // Shown unless turned off by the <Modal> prop, the opener's config, or the
-  // global config (putConfig) for this modal type.
-  const showCloseButton =
-    config.closeButton !== false && getConfigByType(isSlideover, 'closeButton') !== false
-  const position = typeof config.position === 'string' ? config.position : undefined
-  const dialogClass = [
-    'im-dialog',
-    isSlideover ? 'im-slideover' : 'im-modal',
-    position ? `im-position-${position}` : '',
-  ]
-    .filter(Boolean)
-    .join(' ')
+  const view = resolvePresentation({ ...presentation }, modal.config)
+  const listeners = dialogListeners({
+    closeExplicitly: view.closeExplicitly,
+    closeOnClickOutside: view.closeOnClickOutside,
+    isOpen: () => instance?.get(modal.id)?.isOpen === true,
+    close: modal.close,
+  })
 
   return (
     <dialog
       ref={dialogRef}
-      className={dialogClass}
+      className={view.dialogClass}
       data-modal-id={modal.id}
       data-modal-index={modal.index}
-      // Esc on a modal dialog fires `cancel`. Prevent the native auto-close so
-      // React owns the lifecycle, then close ourselves (unless closeExplicitly).
-      onCancel={(event) => {
-        event.preventDefault()
-        if (!closeExplicitly) {
-          handleClose()
-        }
-      }}
-      // Clicking the backdrop lands on the <dialog> element itself.
-      onClick={(event) => {
-        if (event.target === dialogRef.current && closeOnClickOutside && !closeExplicitly) {
-          handleClose()
-        }
-      }}
+      {...labels}
+      {...listeners}
     >
       <div
         ref={setPanelNode}
-        className={resolvePanelClasses(config, isSlideover)}
+        className={view.panelClass}
         onClick={(event) => event.stopPropagation()}
       >
-        {showCloseButton && (
+        <ModalContainerContext.Provider value={panelEl}>
+          {typeof children === 'function' ? children(modal) : children}
+        </ModalContainerContext.Provider>
+        {/* After the content, so that opening the modal focuses the content first. */}
+        {view.showCloseButton && (
           <button
             type="button"
             className="im-close-button"
-            aria-label="Close"
-            onClick={handleClose}
+            aria-label={view.closeLabel}
+            onClick={() => modal.close()}
           >
             &times;
           </button>
         )}
-        <ModalContainerContext.Provider value={panelEl}>
-          {typeof children === 'function' ? children(modal) : children}
-        </ModalContainerContext.Provider>
       </div>
     </dialog>
   )
@@ -210,8 +153,10 @@ function ModalShell({
 export function Modal({
   children,
   name,
+  onBeforeClose,
   onClose,
   closeButton,
+  closeLabel,
   closeExplicitly,
   closeOnClickOutside,
   slideover,
@@ -219,6 +164,7 @@ export function Modal({
   position,
   paddingClasses,
   panelClasses,
+  ...labels
 }: ModalProps) {
   const modal = useResolvedModal(name)
 
@@ -228,6 +174,7 @@ export function Modal({
 
   const presentation: ModalPresentationProps = {
     closeButton,
+    closeLabel,
     closeExplicitly,
     closeOnClickOutside,
     slideover,
@@ -238,7 +185,17 @@ export function Modal({
   }
 
   return (
-    <ModalShell modal={modal} onClose={onClose} presentation={presentation}>
+    <ModalShell
+      modal={modal}
+      onBeforeClose={onBeforeClose}
+      onClose={onClose}
+      labels={{
+        'aria-label': labels['aria-label'],
+        'aria-labelledby': labels['aria-labelledby'],
+        'aria-describedby': labels['aria-describedby'],
+      }}
+      presentation={presentation}
+    >
       {children}
     </ModalShell>
   )
