@@ -40,6 +40,7 @@ export default defineConfig({
         'For AdonisJS 7 with Inertia 3, in React 19 or Vue 3.5.',
         'Start with Getting started: from the install to a form that saves from a modal.',
         'Props, events and options are in the pages under Reference.',
+        'From version 1.2.0 on, the npm package ships these pages and a skill: node_modules/adonis-inertia-modal/skills/adonis-inertia-modal/SKILL.md',
         'A page shows React and Vue one after the other, each under its name.',
       ].join('\n'),
     }),
@@ -75,6 +76,7 @@ export default defineConfig({
       group('Start', [
         ['Getting started', '/start/getting-started'],
         ['How it works', '/start/how-it-works'],
+        ['For coding agents', '/start/coding-agents'],
       ]),
       group('Server', [
         ['Return a modal', '/server/modals'],

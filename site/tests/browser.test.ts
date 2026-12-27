@@ -590,17 +590,13 @@ test('a page that cannot be fetched is not copied', async () => {
   await page.context().close()
 })
 
-test(
-  'the home leads a coding agent to its page',
-  { skip: 'needs start/coding-agents' },
-  async () => {
-    const { page, done } = await open('')
-    const section = page.locator('.home-agents')
-    assert.match((await section.textContent())!, /SKILL\.md/)
-    const index = await section.getByRole('link', { name: 'llms.txt' }).getAttribute('href')
-    assert.ok(index!.endsWith(`/${NAME}/llms.txt`))
-    await section.getByRole('link', { name: /coding agents/i }).click()
-    await page.waitForURL('**/start/coding-agents')
-    await done()
-  }
-)
+test('the home leads a coding agent to its page', async () => {
+  const { page, done } = await open('')
+  const section = page.locator('.home-agents')
+  assert.match((await section.textContent())!, /SKILL\.md/)
+  const index = await section.getByRole('link', { name: 'llms.txt' }).getAttribute('href')
+  assert.ok(index!.endsWith(`/${NAME}/llms.txt`))
+  await section.getByRole('link', { name: /coding agents/i }).click()
+  await page.waitForURL('**/start/coding-agents')
+  await done()
+})

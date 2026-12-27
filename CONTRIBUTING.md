@@ -117,6 +117,10 @@ React and Vue examples go in pairs, between the marks `<!-- react -->`,
 Start an example that is a whole file with a comment that names it. Every example is
 compiled by `node --test tests/examples.test.ts`, in `site/`.
 
+The package ships these pages and `skills/adonis-inertia-modal/SKILL.md`. A change to an
+option or to a limit usually changes the skill too. `npm run check:package` checks that
+every page they link to is packed.
+
 ## Commits and pull requests
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org)

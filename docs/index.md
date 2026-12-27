@@ -36,6 +36,19 @@ home:
       - title: Modals over modals
         text: One can open another, hear what was chosen in it and carry on.
         link: /modals/stacking
+  agents:
+    title: Your coding agent can read it too
+    items:
+      - title: A skill in the npm package
+        text: It matches the version you installed, so your agent follows the API you have.
+      - title: llms.txt
+        text: An index of every page, with full links.
+        link: /llms.txt
+      - title: Every page as Markdown
+        text: Add .md to the address of any page.
+    text: 'One line in your AGENTS.md or CLAUDE.md is enough:'
+    line: For modals, read node_modules/adonis-inertia-modal/skills/adonis-inertia-modal/SKILL.md first.
+    more: { text: More for coding agents, link: /start/coding-agents }
 ---
 
 ```tsx

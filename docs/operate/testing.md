@@ -116,7 +116,7 @@ test('the link opens the modal, and Esc closes it', async () => {
 - A modal opened at its own address closes by a visit. Give the client a `navigate`
   to see it.
 
-The package's own tests, in [`tests/client`](../../tests/client), have more cases.
+The package's own tests, in [`tests/client`](https://github.com/filipebraida/adonis-inertia-modal/tree/main/tests/client), have more cases.
 
 ## The whole flow
 

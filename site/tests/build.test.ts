@@ -106,7 +106,7 @@ test('the home says all that its page writes', async () => {
   const source = await readFile(DOCS + 'index.md', 'utf8')
   const texts = [...source.matchAll(/\btext: ('?)(.+?)\1(?:, (?:runs|link|run): .+)?(?: \})?$/gm)]
   assert.ok(texts.length >= 7)
-  for (const [, , text] of texts) assert.ok(html.includes(`>${text}<`), text)
+  for (const [, , text] of texts) assert.ok(html.includes(`>${text}<`) || html.includes(`>${text} →<`), text)
 })
 
 test('the changelog is a page of the site', async () => {

@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+### Added
+
+- **For coding agents:** the package ships its documentation (`docs/`), this changelog and
+  a skill, `skills/adonis-inertia-modal/SKILL.md`.
+
 ### Fixed
 
 - **Deep links:** submitting a form in a modal stacked over one opened at its own

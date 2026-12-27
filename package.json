@@ -11,7 +11,11 @@
     "build",
     "!build/bin",
     "!build/tests",
-    "styles.css"
+    "styles.css",
+    "/CHANGELOG.md",
+    "docs/changelog.md",
+    "docs/*/*.md",
+    "skills"
   ],
   "main": "build/index.js",
   "types": "./build/index.d.ts",
@@ -65,7 +69,7 @@
     "type": "git",
     "url": "git+https://github.com/filipebraida/adonis-inertia-modal.git"
   },
-  "homepage": "https://github.com/filipebraida/adonis-inertia-modal#readme",
+  "homepage": "https://filipe.braida.com.br/adonis-inertia-modal/",
   "bugs": {
     "url": "https://github.com/filipebraida/adonis-inertia-modal/issues"
   },

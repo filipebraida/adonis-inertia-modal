@@ -72,7 +72,8 @@ import { ModalLink } from 'adonis-inertia-modal/vue'
 - `loading` is true from the click until the modal opens. Clicks in between are
   ignored.
 
-A normal click always opens the modal, also with Ctrl or Cmd held. All props and
+A click with Ctrl or Cmd opens the modal's address in a new tab, as with any link. All
+props and
 events are in [Components and hooks](../reference/components.md#modallink).
 
 ## Know when it opens and closes

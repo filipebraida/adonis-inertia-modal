@@ -49,6 +49,17 @@ node ace add adonis-inertia-modal
 Then follow [Getting started](https://filipe.braida.com.br/adonis-inertia-modal/start/getting-started):
 it goes from here to a form that saves from a modal, step by step.
 
+## With a coding agent
+
+From version 1.2.0 on, the package ships a skill and the documentation of its version.
+Add one line to your `AGENTS.md` or `CLAUDE.md`:
+
+```md
+For modals, read node_modules/adonis-inertia-modal/skills/adonis-inertia-modal/SKILL.md first.
+```
+
+There is also an [`llms.txt`](https://filipe.braida.com.br/adonis-inertia-modal/llms.txt).
+
 ## Requirements
 
 - `@adonisjs/core` ^7
