@@ -1,0 +1,75 @@
+name: compatibility
+
+# Away from the lockfile, which checks.yml covers: it only reads and reports.
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compatibility:
+    name: ${{ matrix.versions }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest that install together: @adonisjs/inertia 5.0.0 asks for these.
+          - versions: minimum
+            packages: >-
+              @adonisjs/core@7.0.0 @adonisjs/assembler@8.0.0 @adonisjs/inertia@5.0.0
+              @adonisjs/session@8.0.0 @adonisjs/vite@6.0.0
+              @inertiajs/react@3.4.0 @inertiajs/vue3@3.4.0
+              react@19.2.3 react-dom@19.2.3 vue@3.5.17 typescript@5.9
+          # The newest stable ones the ranges in package.json allow.
+          - versions: recent
+            packages: ''
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # npm, not pnpm: it ignores pnpm-lock.yaml and refuses what a peer range does not allow.
+      - name: Install
+        id: install
+        run: npm install --no-save ${{ matrix.packages }}
+      - name: List the versions
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo '### ${{ matrix.versions }}'
+            echo '```'
+            node --version
+            npm ls --depth=0 2>/dev/null || true
+            npm ls @inertiajs/core 2>/dev/null || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      # Each runs even if the one before failed: together they tell what broke.
+      - name: Types
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run typecheck
+      - name: Main suite
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run quick:test
+      - name: Build
+        id: build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
+      - name: Install the package in a React and a Vue app
+        id: package
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: npm run check:package -- "$RUNNER_TEMP/apps"
+      - name: Install Chromium
+        id: chromium
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        run: npx playwright install --with-deps chromium
+      - name: Those apps in Chromium
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' }}
+        run: npm run test:browser
+        env:
+          BROWSERS: chromium
+          PACKAGED_APPS: ${{ runner.temp }}/apps

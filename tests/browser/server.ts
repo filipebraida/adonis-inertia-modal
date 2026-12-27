@@ -28,16 +28,20 @@ async function body(request: IncomingMessage): Promise<Record<string, any>> {
 }
 
 /** Compile a fixture app; answers with its files by path. */
-async function compile(entry: string): Promise<Map<string, string>> {
+async function compile(adapter: string): Promise<Map<string, string>> {
+  const entry = adapter === 'react' ? 'react.tsx' : 'vue.ts'
+  // The apps `check:package` leaves behind use the package as installed, not its source.
+  const apps = process.env.PACKAGED_APPS
+  const root = apps ? join(apps, adapter, 'app') : join(import.meta.dirname, 'app')
   const { output } = (await build({
     configFile: false,
-    root: join(import.meta.dirname, 'app'),
+    root,
     logLevel: 'error',
     build: {
       write: false,
       minify: false,
       rollupOptions: {
-        input: join(import.meta.dirname, 'app', entry),
+        input: join(root, entry),
         output: { entryFileNames: 'app.js', assetFileNames: 'app.[ext]' },
       },
     },
@@ -51,7 +55,7 @@ async function compile(entry: string): Promise<Map<string, string>> {
 }
 
 export async function startServer(adapter: string) {
-  const files = await compile(adapter === 'react' ? 'react.tsx' : 'vue.ts')
+  const files = await compile(adapter)
   let saved = 0
 
   async function handle(request: IncomingMessage, response: ServerResponse) {

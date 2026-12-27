@@ -40,6 +40,20 @@ and the browser suite on Ubuntu, and the main suite on Ubuntu and Windows. Run
 `npm run lint` and `npm run quick:test` before pushing and you will rarely be
 surprised.
 
+Every Monday, and on demand from the Actions tab, `compatibility.yml` repeats the
+checks away from the lockfile: on the oldest versions the package supports, and on
+the newest its ranges allow. A failure there with `main` green means a dependency
+moved; the summary of the run lists the versions. To reproduce the second one:
+
+```sh
+npm install # not pnpm: npm leaves the lockfile alone and takes the newest versions
+npm run build
+npm run check:package -- /tmp/apps
+PACKAGED_APPS=/tmp/apps BROWSERS=chromium npm run test:browser
+```
+
+Run it in a copy of the repo, or `pnpm install` afterwards to come back.
+
 While iterating, filter instead of running everything:
 
 ```sh
