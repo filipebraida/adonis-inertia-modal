@@ -67,8 +67,6 @@ export interface RouterLike {
  *    backdrop page renders with the modal shared into it. Deep-linkable.
  *  - **Refresh backdrop**: force the direct path even on Inertia requests to get
  *    fresh backdrop data behind the modal.
- *
- * See docs/design/spike-server-dispatch.md for the full rationale.
  */
 export class ModalResponse {
   #refreshBackdrop = false
@@ -175,7 +173,7 @@ export class ModalResponse {
    * Dispatch the base route handler in the current context to render the
    * backdrop. We invoke ONLY the handler (not the full middleware pipeline) on
    * purpose: re-running global middleware would re-init `ctx.inertia` and drop
-   * our shared `modal` prop. See docs/design/spike-server-dispatch.md §3.
+   * our shared `modal` prop.
    */
   async #renderBackdrop(): Promise<unknown> {
     const ctx = this.ctx

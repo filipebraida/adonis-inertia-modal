@@ -36,7 +36,7 @@ export default class ModalProvider {
      * The `Inertia` class is Macroable, so we register `modal()` through the
      * standard AdonisJS extension mechanism. `ctx` is a (runtime-accessible)
      * protected field on every instance — this is the single coupling point
-     * with the adapter internals (see docs/design/spike-server-dispatch.md §4).
+     * with the adapter internals.
      */
     Inertia.macro(
       'modal',
