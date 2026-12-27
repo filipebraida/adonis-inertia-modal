@@ -48,8 +48,6 @@
     "precompile": "npm run lint",
     "compile": "tsdown && tsc --emitDeclarationOnly --declaration",
     "build": "npm run compile",
-    "release": "release-it",
-    "version": "npm run build",
     "prepublishOnly": "npm run build"
   },
   "keywords": [
@@ -84,7 +82,6 @@
     "@japa/assert": "^4.2.0",
     "@japa/runner": "^5.4.0",
     "@poppinss/ts-exec": "^1.5.2",
-    "@release-it/conventional-changelog": "^12.0.2",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "~26.6.12",
@@ -98,7 +95,6 @@
     "prettier": "^3.10.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "release-it": "^21.3.0",
     "tsdown": "^0.23.7",
     "typescript": "~6.0.3",
     "vite": "^8.4.5",
@@ -155,30 +151,6 @@
     "treeshake": false,
     "sourcemaps": false,
     "target": "esnext"
-  },
-  "release-it": {
-    "git": {
-      "requireCleanWorkingDir": true,
-      "requireUpstream": true,
-      "commitMessage": "chore(release): ${version}",
-      "tagAnnotation": "v${version}",
-      "push": true,
-      "tagName": "v${version}"
-    },
-    "github": {
-      "release": true
-    },
-    "npm": {
-      "publish": true,
-      "skipChecks": true
-    },
-    "plugins": {
-      "@release-it/conventional-changelog": {
-        "preset": {
-          "name": "angular"
-        }
-      }
-    }
   },
   "c8": {
     "reporter": [

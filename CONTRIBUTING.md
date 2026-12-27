@@ -5,7 +5,7 @@ requests are all welcome.
 
 ## Getting set up
 
-Node 24.15 or newer (the tooling asks for it; the package itself runs on any Node 24),
+Node 24.11 or newer (the tooling asks for it; the package itself runs on any Node 24),
 and pnpm (the repo has a `pnpm-lock.yaml`):
 
 ```sh
@@ -103,6 +103,21 @@ what it cannot show is the reasoning that makes the change reviewable.
 PRs are integrated by rebase onto `main`, so your branch may be replayed rather
 than merged with the button. Your authorship is preserved. GitHub will show the
 PR as closed rather than merged — that is the rebase, not a rejection.
+
+## Releasing
+
+A release is a tag; `.github/workflows/release.yml` does the rest. Nothing is
+published from a local machine.
+
+1. Set `version` in `package.json`, and date the `## Unreleased` section of
+   `CHANGELOG.md`: `## 1.1.0 — 2026-08-22`.
+2. Commit both as `chore: prepare 1.1.0`, push, and wait for the checks on `main`.
+3. Tag that commit and push the tag: `git tag v1.1.0 && git push origin v1.1.0`.
+
+The workflow runs every check again, refuses a tag that does not match
+`package.json`, publishes to npm with provenance, and creates the GitHub release.
+The version picks the npm dist-tag: `-alpha`, `-beta` and `-rc` publish under that
+name, anything else under `latest`.
 
 ## Verifying against a real app
 
