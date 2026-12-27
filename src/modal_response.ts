@@ -308,8 +308,27 @@ export class ModalResponse {
       ? request.header('referer')
       : undefined
     const candidate = headerRedirect ?? referer
+    const path = candidate && this.#sameOriginPath(candidate)
 
-    return (candidate && this.#sameOriginPath(candidate)) || this.#resolveBaseUrl()
+    return path && !this.#isOwnUrl(path) ? path : this.#resolveBaseUrl()
+  }
+
+  /**
+   * Whether a path is this modal's own. A form refused on a deep-linked modal
+   * redirects back to it, with it as the referer: closing would open it again.
+   * Any other method may share its address with an ordinary page.
+   */
+  #isOwnUrl(path: string): boolean {
+    const { request } = this.ctx
+    const pathname = (url: string) => {
+      const raw = new URL(url, 'http://internal').pathname
+      try {
+        return decodeURI(raw)
+      } catch {
+        return raw
+      }
+    }
+    return request.method() === 'GET' && pathname(path) === pathname(request.url())
   }
 
   /**

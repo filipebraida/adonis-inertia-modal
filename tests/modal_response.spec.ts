@@ -1,4 +1,4 @@
-import { HttpContextFactory } from '@adonisjs/core/factories/http'
+import { HttpContextFactory, RequestFactory } from '@adonisjs/core/factories/http'
 import { InertiaFactory } from '@adonisjs/inertia/factories'
 import { test } from '@japa/runner'
 
@@ -125,5 +125,42 @@ test.group('ModalResponse | redirect safety', () => {
     ).render()
 
     assert.equal(page.props.modal.redirectUrl, '/users')
+  })
+
+  /**
+   * The close target of a modal at `/users/1/edit?tab=a`, reached from `referer`.
+   */
+  async function closeTarget(referer: string, method = 'GET') {
+    const request = new RequestFactory().merge({ url: '/users/1/edit?tab=a', method }).create()
+    const { ctx, inertia } = viaLink(
+      'users/index',
+      new HttpContextFactory().merge({ request }).create()
+    )
+    ctx.request.request.headers.host = 'localhost'
+    ctx.request.request.headers.referer = referer
+    const page: any = await new ModalResponse(
+      inertia,
+      ctx,
+      'users/edit',
+      {},
+      { url: '/users' }
+    ).render()
+    return page.props.modal.redirectUrl
+  }
+
+  test('never sends the close back to the modal itself', async ({ assert }) => {
+    // A refused form on a deep link: the referer is the modal's own address.
+    assert.equal(await closeTarget('http://localhost/users/1/edit?tab=a'), '/users')
+    assert.equal(await closeTarget('http://localhost/users/1/edit?tab%5B%5D=b'), '/users')
+    assert.equal(await closeTarget('http://localhost/users/%31/edit'), '/users')
+  })
+
+  test('keeps any other page of the app, query included', async ({ assert }) => {
+    assert.equal(await closeTarget('http://localhost/users?page=2'), '/users?page=2')
+    assert.equal(await closeTarget('http://localhost/users/1'), '/users/1')
+  })
+
+  test('keeps the page at the same address when the modal is not a GET', async ({ assert }) => {
+    assert.equal(await closeTarget('http://localhost/users/1/edit', 'POST'), '/users/1/edit')
   })
 })
