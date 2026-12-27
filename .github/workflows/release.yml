@@ -6,8 +6,7 @@ on:
       - 'v*'
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 jobs:
   checks:
@@ -16,10 +15,16 @@ jobs:
   publish:
     needs: checks
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v6
+      - uses: pnpm/action-setup@v6
+
+      # No cache here: what is published is installed from the lockfile alone.
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           registry-url: 'https://registry.npmjs.org'
@@ -50,7 +55,7 @@ jobs:
           fi
 
       - name: Install
-        run: npm install
+        run: pnpm install --frozen-lockfile
 
       - name: Publish to npm via Trusted Publishing
         env:

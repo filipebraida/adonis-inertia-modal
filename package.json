@@ -2,6 +2,7 @@
   "name": "adonis-inertia-modal",
   "description": "Backend-driven modals for Inertia.js on AdonisJS",
   "version": "1.0.0",
+  "packageManager": "pnpm@12.31.0",
   "engines": {
     "node": ">=24.0.0"
   },
@@ -48,6 +49,7 @@
     "precompile": "npm run lint",
     "compile": "tsdown && tsc --emitDeclarationOnly --declaration",
     "build": "npm run compile",
+    "check:package": "node --import=@poppinss/ts-exec bin/check_package.ts",
     "prepublishOnly": "npm run build"
   },
   "keywords": [

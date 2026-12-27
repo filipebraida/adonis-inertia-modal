@@ -6,7 +6,7 @@ requests are all welcome.
 ## Getting set up
 
 Node 24.11 or newer (the tooling asks for it; the package itself runs on any Node 24),
-and pnpm (the repo has a `pnpm-lock.yaml`):
+and pnpm, at the version `packageManager` names in `package.json`:
 
 ```sh
 git clone https://github.com/filipebraida/adonis-inertia-modal.git
@@ -31,10 +31,12 @@ npm run lint         # eslint (includes prettier)
 npm run format       # prettier --write, fixes most lint complaints
 npm run typecheck    # tsc --noEmit
 npm run build        # tsdown bundle + declarations
+npm run check:package # after a build: installs the packed package in apps of its own
 ```
 
-CI runs lint, typecheck and the suite on Ubuntu and Windows, and the browser
-suite on Ubuntu. Run
+CI installs from `pnpm-lock.yaml` as it is (`--frozen-lockfile`), so commit the
+lockfile with any change of dependencies. It runs lint, typecheck, the package check
+and the browser suite on Ubuntu, and the main suite on Ubuntu and Windows. Run
 `npm run lint` and `npm run quick:test` before pushing and you will rarely be
 surprised.
 
