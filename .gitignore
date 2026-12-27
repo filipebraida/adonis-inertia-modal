@@ -7,6 +7,7 @@ coverage
 build
 dist
 package-lock.json
+!site/package-lock.json
 *.tgz
 
 # Local example app (not committed)
@@ -16,5 +17,9 @@ playground
 .playwright-mcp
 *.png
 
-# Internal docs (kept locally for dev reference, not published)
-docs
+# Internal notes (kept locally, not published)
+.plano
+
+# The documentation site
+site/.vitepress/dist
+site/.vitepress/cache
