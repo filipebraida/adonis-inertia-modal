@@ -150,6 +150,56 @@ for (const engine of engines) {
         })
       }
 
+      test('deep link: two records in the same component keep apart', async ({ assert }) => {
+        await visit('/items/1/edit')
+        await count(page, 1)
+        const record = (id: number) => page.locator(`dialog[aria-label="Record ${id}"]`)
+        const field = (id: number) => record(id).getByLabel('Name')
+        const text = (id: number) => record(id).locator('p').first().textContent()
+        const save = async () => {
+          const answer = page.waitForResponse((it) => it.request().method() === 'GET')
+          await record(2).getByRole('button', { name: 'Save' }).click()
+          await answer
+          await settle(page)
+          await count(page, 2)
+        }
+
+        await field(1).fill('First, typed')
+        await record(1).getByRole('link', { name: 'Second' }).click()
+        await count(page, 2)
+        const before = [await text(1), await text(2)]
+
+        await field(2).fill('x')
+        await save()
+        assert.deepEqual([await text(1), await text(2)], before)
+        assert.equal(await field(1).inputValue(), 'First, typed')
+        assert.equal(await field(2).inputValue(), 'x')
+        assert.equal(await record(1).getByRole('alert').count(), 0)
+        assert.equal(await record(2).getByRole('alert').count(), 1)
+        const calls = async () => {
+          const lines = await log(page)
+          return lines.filter((it) => !it.startsWith('visit'))
+        }
+        assert.deepEqual(await calls(), ['opened', 'error 2'])
+
+        await field(2).fill('Second, typed')
+        await save()
+        // The page brings the record below again, and that one alone is updated.
+        assert.notEqual(await text(1), before[0])
+        assert.include(await text(1), 'Ada, saved')
+        assert.equal(await text(2), before[1])
+        assert.equal(await field(1).inputValue(), 'First, typed')
+        assert.equal(await field(2).inputValue(), 'Second, typed')
+        assert.equal(await record(2).getByRole('alert').count(), 0)
+
+        await record(2).getByRole('button', { name: 'Cancel' }).click()
+        await count(page, 1)
+        assert.equal(await dialogs(page).getAttribute('aria-label'), 'Record 1')
+        assert.equal(await field(1).inputValue(), 'First, typed')
+        assert.equal(await address(page), '/items/1/edit')
+        assert.deepEqual(await calls(), ['opened', 'error 2', 'success 2', 'closed 2', 'opener'])
+      })
+
       test('a drag across the edge of the modal, either way, does not close it', async ({
         assert,
       }) => {
@@ -187,14 +237,14 @@ for (const engine of engines) {
         await count(page, 0)
       })
 
-      for (const opener of ['Edit', 'Wrapped']) {
+      for (const opener of ['Edit', 'Wrapped', 'With nothing', 'Full page']) {
         test(`a click for a new tab is left to the browser (${opener})`, async ({ assert }) => {
           await visit('/items')
           const [tab] = await Promise.all([
             page.context().waitForEvent('page'),
             link(page, opener).click({ modifiers: ['ControlOrMeta'] }),
           ])
-          await tab.waitForURL('**/items/edit')
+          await tab.waitForURL(opener === 'Full page' ? '**/other' : '**/items/edit')
           await settle(page)
           assert.equal(await dialogs(page).count(), 0)
         })
@@ -210,6 +260,16 @@ for (const engine of engines) {
         ])
         assert.include(request.url(), 'month=5')
         await count(page, 1)
+      })
+
+      test('a link with headers, which a new tab would not send, opens the modal', async ({
+        assert,
+      }) => {
+        await visit('/items')
+        await link(page, 'With headers').click({ modifiers: ['ControlOrMeta'] })
+        await count(page, 1)
+        assert.equal(await name(page).inputValue(), 'Grace')
+        assert.lengthOf(page.context().pages(), 1)
       })
 
       test('a refused opening shows nothing, is told once, and can be retried', async ({

@@ -163,7 +163,7 @@ export function ModalLink({
 
   const handle = useCallback(
     async (event?: MouseEvent) => {
-      if (isBrowserClick(event, { href, method, data })) return
+      if (isBrowserClick(event, { href, method, data, headers }, isNavigateMode())) return
       event?.preventDefault()
       if (loading) {
         return

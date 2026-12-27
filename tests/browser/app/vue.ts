@@ -1,4 +1,4 @@
-import { createInertiaApp, router, usePage } from '@inertiajs/vue3'
+import { createInertiaApp, router, useForm, usePage } from '@inertiajs/vue3'
 import { createApp, defineComponent, h, ref, type Component } from 'vue'
 
 import {
@@ -34,6 +34,13 @@ const Items = defineComponent(() => {
     ),
     h(ModalLink, { href: '/items/edit', history: true }, () => 'Edit with history'),
     h(ModalLink, { href: '/items/edit', data: { month: 5 } }, () => 'With data'),
+    h(ModalLink, { href: '/items/edit', headers: { 'X-Draft': 'Grace' } }, () => 'With headers'),
+    h(ModalLink, { href: '/items/edit', data: {}, headers: {} }, () => 'With nothing'),
+    h(
+      ModalLink,
+      { href: '/other', navigate: true, data: { month: 5 }, headers: { 'X-Draft': 'Grace' } },
+      () => 'Full page'
+    ),
     h(ModalLink, { href: '/items/edit', as: Wrapped as any }, () => 'Wrapped'),
     h(ModalLink, { href: '/drafts', method: 'post', data: { name: 'Draft' } }, () => 'New'),
     h(
@@ -104,6 +111,40 @@ const Edit = defineComponent({
   },
 })
 
+const RecordForm = defineComponent({
+  props: {
+    id: { type: Number, required: true },
+    name: { type: String, required: true },
+    saved: { type: Number, required: true },
+  },
+  setup(props) {
+    const close = useModal().value!.close
+    const form = useForm({ name: props.name })
+    const save = () =>
+      form.put(`/items/${props.id}`, {
+        onSuccess: say(`success ${props.id}`),
+        onError: say(`error ${props.id}`),
+      })
+    return () =>
+      h(Modal, { 'aria-label': `Record ${props.id}`, 'onClose': say(`closed ${props.id}`) }, () => [
+        h('p', `${props.name}, saved ${props.saved}`),
+        h('input', {
+          'aria-label': 'Name',
+          'value': form.name,
+          'onInput': (event: Event) => (form.name = (event.target as HTMLInputElement).value),
+        }),
+        form.errors.name ? h('p', { role: 'alert' }, form.errors.name) : null,
+        button('Save', save),
+        h('button', { onClick: close }, 'Cancel'),
+        h(
+          ModalLink,
+          { href: '/items/2/edit', onSuccess: say('opened'), onClose: say('opener') },
+          () => 'Second'
+        ),
+      ])
+  },
+})
+
 const Note = defineComponent(() => {
   const send = (name: string) => router.put('/items', { name, to: '/items/edit' })
   return () =>
@@ -118,6 +159,7 @@ const pages: Record<string, Component> = {
   other: defineComponent(() => () => [h('h1', 'Other'), h(ModalRoot)]),
   edit: Edit,
   note: Note,
+  record: RecordForm,
 }
 
 createInertiaApp({

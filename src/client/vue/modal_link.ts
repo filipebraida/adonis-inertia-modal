@@ -111,7 +111,7 @@ export const ModalLink = defineComponent({
     })
 
     const handle = async (event?: MouseEvent) => {
-      if (isBrowserClick(event, props)) return
+      if (isBrowserClick(event, props, isNavigateMode())) return
       event?.preventDefault()
       if (loading.value) return
 
