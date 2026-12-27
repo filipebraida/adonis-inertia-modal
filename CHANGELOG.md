@@ -3,12 +3,19 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 1.2.0 — 2026-12-27
+
+Three fixes to stacked modals, link clicks and clicks outside, and documentation that a
+coding agent can read from the installed package. No option or export changed.
 
 ### Added
 
-- **For coding agents:** the package ships its documentation (`docs/`), this changelog and
-  a skill, `skills/adonis-inertia-modal/SKILL.md`.
+- **Documentation:** the package has a site,
+  <https://filipe.braida.com.br/adonis-inertia-modal/>, and ships the same pages in
+  `docs/`, with this changelog.
+- **For coding agents:** the package ships a skill,
+  `skills/adonis-inertia-modal/SKILL.md`, with the order of a setup, the mistakes to avoid
+  and the page for each task.
 
 ### Fixed
 
@@ -16,7 +23,8 @@ This project adheres to [Semantic Versioning](https://semver.org).
   address no longer opens that one a second time. It is updated in place instead.
 - **`<ModalLink>`:** a click with Ctrl, Cmd, Shift or Alt is left to the browser, which
   opens the modal's address in a new tab or window. Links with `data`, `headers`, another
-  `method` or a `#name` open their modal as before.
+  `method` or a `#name` open their modal as before, because the address alone would lose
+  what they send.
 - **Click outside:** dragging across the edge of the modal, such as when selecting text, no
   longer closes it.
 
