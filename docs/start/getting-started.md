@@ -406,6 +406,8 @@ of each field. A redirect to another page closes it.
 
 - [Closing](../modals/closing.md): ask before discarding a form
 - [Errors](../modals/errors.md): tell the person when a modal cannot open
+- [Open from code](../modals/from-code.md): open without a link, or without the server
 - [Styling](../look/styling.md): sizes, colours and a dark theme
 - [Popovers and selects](../look/popovers.md): read it before using a select from a
   component library in a modal
+- [Testing](../operate/testing.md): the server's answer, a component and the whole flow

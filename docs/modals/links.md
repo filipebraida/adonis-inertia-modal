@@ -181,8 +181,8 @@ the modal. Closing it another way takes that entry out.
 
 Leave it off for a form that must not be lost:
 
-- Going back is a navigation. Inertia restores the page behind, so what was typed
-  or scrolled in it is lost, unless you
+- However the modal closes, the browser goes back one entry, and Inertia restores the
+  page behind. What was typed in it is lost, unless you
   [remember it](https://inertiajs.com/remembering-state).
 - When [`onBeforeClose`](./closing.md#keep-it-open) is asked, Back has already
   happened. A refusal keeps the modal open, but not its history entry, nor always
@@ -230,9 +230,15 @@ defineProps<{ small: boolean }>()
 
 <!-- /framework -->
 
+It is a `GET` of `href`. The link's `method`, `data` and `headers` are not sent, and
+its events do not run, except those of `prefetch`. A link to `#name` still opens its
+[local modal](./from-code.md#a-modal-without-the-server).
+
 The route decides what comes: `inertia.render()` gives a full page, and
 `inertia.modal()` a modal over its own page behind.
 
-`putConfig('navigate', true)` makes it the default for every link. `prefetch`
-works here too, through Inertia's own cache, and its `prefetched` event then
+`putConfig('navigate', true)` makes it the default for every link, those with
+another `method` included: give them `navigate={false}`, or `:navigate="false"` in Vue.
+
+`prefetch` works here too, through Inertia's own cache. Its `prefetched` event then
 means that the request was sent, not that it arrived.

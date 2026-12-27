@@ -168,6 +168,9 @@ function saved() {
 
 <!-- /framework -->
 
+This is for a modal below that was opened from a link. If it was opened at its own
+address, submitting a form in the one on top opens a second copy of it.
+
 `getParentModal()` is the modal directly below and `getChildModal()` the one
 directly above. Both are `null` when there is none.
 

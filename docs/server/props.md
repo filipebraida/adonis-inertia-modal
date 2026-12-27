@@ -23,7 +23,7 @@ export default class InvoicesController {
       {
         invoice,
         lines: inertia.defer(() => invoice.related('lines').query()),
-        customer: inertia.optional(() => invoice.related('customer').query()),
+        customer: inertia.optional(() => invoice.related('customer').query().first()),
       },
       { route: 'invoices.index' }
     )
@@ -120,8 +120,11 @@ defineProps<{
 <!-- /framework -->
 
 `data` takes one name or a list. Each block makes its own request, so groups
-given to `inertia.defer()` have no effect. If the request fails, the block keeps
-its fallback and does not try again.
+given to `inertia.defer()` have no effect.
+
+If the request fails, the block keeps its fallback, does not try again, and the
+browser reports an unhandled error. To tell the person, use
+[`http.onError`](../modals/errors.md#one-handler-for-the-whole-app).
 
 ## Reload a prop
 
@@ -162,9 +165,18 @@ const modal = useModal()
 
 <!-- /framework -->
 
-The request is always a `GET` to the address the modal was opened from. Its
-[options](../reference/components.md#reload) include `onError`, and the promise
+Its [options](../reference/components.md#reload) include `onError`, and the promise
 rejects when it fails.
+
+## What the request sends
+
+`<Deferred>`, `<WhenVisible>` and `reload()` make a `GET` to the `href` of the link.
+The link's `data`, `method` and `headers` are not sent again. So:
+
+- put what the route needs in the address, as in `/invoices/1?month=5`, or give `data`
+  to `reload()`;
+- a modal opened with `POST` can load props later only if a `GET` route answers at the
+  same address.
 
 ## Names with a dot
 

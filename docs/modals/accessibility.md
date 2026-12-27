@@ -70,9 +70,34 @@ See [Configuration](../reference/configuration.md).
 
 ## Choose where the focus starts
 
-The focus goes to the first control of your content. To start elsewhere, put
-`autofocus` (`autoFocus` in React) on that control. If the modal has no control of
-its own, the focus goes to the close button.
+The focus goes to the first control of your content. To start elsewhere, put the
+`autofocus` attribute on that control:
+
+<!-- react -->
+
+**React**
+
+```tsx
+// inertia/components/name_field.tsx
+export function NameField() {
+  // React's own autoFocus does not write the attribute, which the dialog looks for.
+  return <input aria-label="Name" ref={(input) => void input?.setAttribute('autofocus', '')} />
+}
+```
+
+<!-- vue -->
+
+**Vue**
+
+```vue
+<template>
+  <input aria-label="Name" autofocus />
+</template>
+```
+
+<!-- /framework -->
+
+If the modal has no control of its own, the focus goes to the close button.
 
 ## What is done for you
 

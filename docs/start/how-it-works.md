@@ -21,8 +21,8 @@ close. `<ModalRoot />` reads that prop and draws the modal over the page.
 keeps what was typed and where it was scrolled. The browser keeps the address
 of the page, so a reload shows it without the modal.
 
-Closing makes no request, except with
-[`history`](../modals/links.md#close-with-the-back-button).
+Closing makes no request and leaves the page as it was. The exception is a link with
+[`history`](../modals/links.md#close-with-the-back-button), which restores the page.
 
 ## At its own address
 

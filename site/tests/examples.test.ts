@@ -48,7 +48,7 @@ declare module '#models/user' {
 declare module '#models/invoice' {
   export default class Invoice {
     static findOrFail(id: unknown): Promise<Invoice>
-    related(name: 'lines' | 'customer'): { query(): Promise<{ id: number }[]> }
+    related(name: 'lines' | 'customer'): { query(): Promise<{ id: number }[]> & { first(): Promise<{ id: number } | null> } }
   }
 }
 declare module '#generated/controllers' {
@@ -77,6 +77,7 @@ import 'adonis-inertia-modal/modal_provider'
 function complete(kind: 'ts' | 'tsx' | 'vue', code: string): string {
   if (kind === 'vue') return code.includes('<script') ? code : PRELUDE.vue + code
   if (/^import /m.test(code)) return code
+  if (kind === 'tsx' && /^export /m.test(code)) return code
   if (kind === 'tsx') return `${PRELUDE.tsx}export const example = (\n${code})\n`
   if (/^export /m.test(code)) return PRELUDE.ts + code
   return `${PRELUDE.ts}export async function example() {\n${code}}\n`

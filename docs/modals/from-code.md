@@ -66,36 +66,48 @@ an unhandled error.
 ## A modal without the server
 
 For a question or a short text, give `<Modal>` a `name`. It draws nothing until
-`#name` is opened:
+`#name` is opened. Use each name once on a page: in a list, put the modal outside
+the rows, and send it the row in `props`.
 
 <!-- react -->
 
 **React**
 
 ```tsx
-// inertia/components/delete_button.tsx
+// inertia/components/user_list.tsx
 import { router } from '@inertiajs/react'
 import { Modal, useModalStack } from 'adonis-inertia-modal/react'
 
-export function DeleteButton({ user }: { user: { id: number; name: string } }) {
+export function UserList({ users }: { users: { id: number; name: string }[] }) {
   const { visitModal } = useModalStack()
 
   return (
     <>
-      <button onClick={() => visitModal('#confirm', { props: { name: user.name } })}>Delete</button>
+      <ul>
+        {users.map((user) => (
+          <li key={user.id}>
+            {user.name}
+            <button onClick={() => visitModal('#confirm', { props: { user } })}>Delete</button>
+          </li>
+        ))}
+      </ul>
 
       <Modal name="confirm" aria-label="Delete user?" maxWidth="sm">
-        {({ props, close }) => (
-          <>
-            <p>Delete {String(props.name)}?</p>
-            <button onClick={() => close()}>Keep</button>
-            <button
-              onClick={() => router.delete(`/users/${user.id}`, { onSuccess: () => close() })}
-            >
-              Delete
-            </button>
-          </>
-        )}
+        {({ props, close }) => {
+          const user = props.user as { id: number; name: string }
+
+          return (
+            <>
+              <p>Delete {user.name}?</p>
+              <button onClick={() => close()}>Keep</button>
+              <button
+                onClick={() => router.delete(`/users/${user.id}`, { onSuccess: () => close() })}
+              >
+                Delete
+              </button>
+            </>
+          )
+        }}
       </Modal>
     </>
   )
@@ -107,25 +119,32 @@ export function DeleteButton({ user }: { user: { id: number; name: string } }) {
 **Vue**
 
 ```vue
-<!-- inertia/components/delete_button.vue -->
+<!-- inertia/components/user_list.vue -->
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3'
 import { Modal, useModalStack } from 'adonis-inertia-modal/vue'
 
-const props = defineProps<{ user: { id: number; name: string } }>()
+type User = { id: number; name: string }
+
+defineProps<{ users: User[] }>()
 const { visitModal } = useModalStack()
 
-const remove = (close: () => void) =>
-  router.delete(`/users/${props.user.id}`, { onSuccess: () => close() })
+const remove = (user: User, close: () => void) =>
+  router.delete(`/users/${user.id}`, { onSuccess: () => close() })
 </script>
 
 <template>
-  <button @click="visitModal('#confirm', { props: { name: user.name } })">Delete</button>
+  <ul>
+    <li v-for="user in users" :key="user.id">
+      {{ user.name }}
+      <button @click="visitModal('#confirm', { props: { user } })">Delete</button>
+    </li>
+  </ul>
 
-  <Modal v-slot="modal" name="confirm" aria-label="Delete user?" max-width="sm">
-    <p>Delete {{ modal.props.name }}?</p>
-    <button @click="modal.close()">Keep</button>
-    <button @click="remove(modal.close)">Delete</button>
+  <Modal v-slot="{ props, close }" name="confirm" aria-label="Delete user?" max-width="sm">
+    <p>Delete {{ (props.user as User).name }}?</p>
+    <button @click="close()">Keep</button>
+    <button @click="remove(props.user as User, close)">Delete</button>
   </Modal>
 </template>
 ```
@@ -135,8 +154,6 @@ const remove = (close: () => void) =>
 - `<ModalLink href="#confirm">` opens it too, without props.
 - Take `props` and `close` from `<Modal>` itself. `useModal()` does not see a local
   modal: it answers for the one around it, or with nothing.
-- Each `name` is for one `<Modal>` on the page. In a list, put the modal outside
-  the rows and pass the row in `props`.
 - It has no address, so it cannot be shared or reloaded.
 
 ## Close every modal

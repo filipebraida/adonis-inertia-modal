@@ -82,13 +82,20 @@ The controller answers as for any form, usually with `response.redirect().back()
 | Redirects to another page                        | Closes                                                   |
 | Redirects to the same page with other parameters | Closes                                                   |
 
-So a form saved with `redirect().back()` needs the `close()` of the examples, or
-the modal stays open. That is also how to keep it open for another entry: call
-`form.reset()` instead.
+So a form saved with `redirect().back()` needs the `close()` of the examples. To keep
+the modal open for another entry, call `form.reset()` instead.
 
-A refused form keeps its modal even when `redirect().back()` writes the query
-string another way (`roles[]=a` as `roles[0]=a`), or drops it, as AdonisJS does
-unless `forwardQueryString` is on.
+### When the page behind has a query string
+
+`redirect().back()` drops the query string, as in `/users?page=2`, unless
+`forwardQueryString` is on in the app. The modal takes this in two ways:
+
+- **A refused form** keeps it open. The same is true when the query comes back
+  written another way, such as `roles[]=a` as `roles[0]=a`.
+- **An accepted form** finds a page with other parameters, so the modal closes by
+  itself, without `onClose`. To keep it open, turn
+  `forwardQueryString` on. A list in the query, such as `roles[]=a`, closes it even then,
+  because it comes back written another way.
 
 ## Read the errors elsewhere
 

@@ -1,11 +1,11 @@
 ---
 title: Components and hooks
-description: Every prop, event, option and return value of the client, in React and Vue, in tables.
+description: The props, events, options and return values an app uses from the client, in React and Vue.
 ---
 
 # Components and hooks
 
-Everything the client exports, to look things up. React imports from
+What an app uses from the client, to look things up. React imports from
 `adonis-inertia-modal/react` and Vue from `adonis-inertia-modal/vue`. The names are
 the same, written as each framework does: `onAfterLeave` in React is
 `@after-leave` in Vue, and `maxWidth` can be `max-width`.
@@ -117,6 +117,7 @@ Works in any component of the app, in a modal or not.
 | Name                         | What it is                                                                          |
 | ---------------------------- | ----------------------------------------------------------------------------------- |
 | `visitModal(href, options?)` | [Opens a modal](#visitmodal)                                                        |
+| `close(id, options?)`        | Closes one modal. `{ force: true }` does not ask                                    |
 | `closeAll()`                 | Closes every modal, from the top, until one refuses                                 |
 | `prefetch(href, options?)`   | Fetches a modal for the next open. Takes `method`, `data`, `headers` and `cacheFor` |
 | `stack`                      | The open modals, from the bottom. A ref in Vue                                      |
@@ -132,7 +133,7 @@ Works in any component of the app, in a modal or not.
 | `onStart`, `onSuccess`, `onError`, `onClose`, `onAfterLeave` | As in [`<ModalLink>`](#modallink)                                           |
 | `queryStringArrayFormat`                                     | Lists in a `GET`: `brackets` (`a[]=1`, the default) or `indices` (`a[0]=1`) |
 
-It returns a promise of the opened modal, which
+It returns a promise of the opened modal, whose `id` you can give to `close()`. It
 [rejects when it does not open](../modals/from-code.md#open-a-route).
 
 ## `useModalContainer()`

@@ -65,7 +65,8 @@ these:
 ## A record that does not exist
 
 `findOrFail` answers 404, and the link that opened the modal
-[handles the failure](../modals/errors.md). To explain it in place, return
+[handles the failure](../modals/errors.md). To show your app's own 404 page, let the
+link [open as a page](../modals/links.md#open-as-a-page-instead). To explain it in place, return
 another modal:
 
 ```ts

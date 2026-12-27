@@ -69,7 +69,7 @@ other CSS:
 **React**
 
 ```tsx
-<Modal panelClasses="border border-zinc-200 shadow-xl">…</Modal>
+<Modal panelClasses="border border-zinc-200">…</Modal>
 ```
 
 <!-- vue -->
@@ -78,11 +78,14 @@ other CSS:
 
 ```vue
 <template>
-  <Modal panel-classes="border border-zinc-200 shadow-xl">…</Modal>
+  <Modal panel-classes="border border-zinc-200">…</Modal>
 </template>
 ```
 
 <!-- /framework -->
+
+With Tailwind 4, a class cannot change what the package already sets: background,
+colour, radius, padding, shadow and width. Use the variables above for those.
 
 These are the classes the package draws with:
 
@@ -105,8 +108,8 @@ CSS and the modal waits for it. There is no motion for those who ask for less.
 
 ## Bottom sheet on small screens
 
-A panel taller than the screen scrolls with the dialog. For a sheet that comes from
-the bottom, CSS is enough:
+A panel taller than the screen scrolls with the dialog. For a sheet at the bottom,
+CSS is enough:
 
 ```css
 @media (max-width: 640px) {
@@ -123,6 +126,11 @@ the bottom, CSS is enough:
   }
   .im-modal[data-leaving] .im-panel {
     transform: translateY(100%);
+  }
+  @starting-style {
+    .im-modal[open] .im-panel {
+      transform: translateY(100%);
+    }
   }
 }
 ```

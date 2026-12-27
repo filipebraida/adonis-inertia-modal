@@ -11,13 +11,13 @@ the network is down. This page covers those failures. Errors of a form are in
 
 ## What each answer does
 
-| The server answers with                                | What happens                                         |
-| ------------------------------------------------------ | ---------------------------------------------------- |
-| `inertia.modal()`                                      | The modal opens                                      |
-| A status of 400 or above                               | It fails, with the status in `error.response.status` |
-| `inertia.render()`, or anything else                   | It fails, with an error that says there was no modal |
-| A redirect to another page of the app, such as a login | That page is visited. It is not a failure            |
-| A new version of the assets                            | The browser reloads. It is not a failure             |
+| The server answers with                             | What happens                                                                                           |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `inertia.modal()`                                   | The modal opens                                                                                        |
+| A status of 400 or above                            | It fails, with the status in `error.response.status`                                                   |
+| `inertia.render()`, or anything else                | It fails, with an error that says there was no modal                                                   |
+| A redirect to another Inertia page, such as a login | That page is visited. It is not a failure                                                              |
+| A new version of the assets                         | The browser loads the modal's own address. It is not a failure, but what was typed in the page is lost |
 
 Without a handler, a failure is written to the console and the person sees
 nothing.
