@@ -5,7 +5,8 @@ requests are all welcome.
 
 ## Getting set up
 
-Node 24 or newer, and pnpm (the repo has a `pnpm-lock.yaml`):
+Node 24.15 or newer (the tooling asks for it; the package itself runs on any Node 24),
+and pnpm (the repo has a `pnpm-lock.yaml`):
 
 ```sh
 git clone https://github.com/filipebraida/adonis-inertia-modal.git

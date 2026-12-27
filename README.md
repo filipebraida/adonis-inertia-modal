@@ -34,7 +34,8 @@ The modal is delivered as a shared `modal` prop on a normal Inertia page, so:
 ## Requirements
 
 - `@adonisjs/core` ^7
-- `@adonisjs/inertia` ^5, which asks for an Inertia client of 3.4 or newer
+- `@adonisjs/inertia` ^5, which asks for an Inertia client of 3.4 or newer, and for
+  React 19.2.3 or Vue 3.5.17 at least
 - React 19 + `@inertiajs/react` ^3, **or** Vue 3 + `@inertiajs/vue3` ^3
 
 ## Install
