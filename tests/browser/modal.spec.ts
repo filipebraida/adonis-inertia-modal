@@ -1,5 +1,5 @@
 import { test } from '@japa/runner'
-import playwright, { type Browser, type Page } from 'playwright'
+import playwright, { type Browser, type Locator, type Page } from 'playwright'
 
 import { startServer } from './server.ts'
 
@@ -127,6 +127,89 @@ for (const engine of engines) {
 
         await esc(page)
         await count(page, 0)
+      })
+
+      for (const answer of ['Refuse', 'Accept']) {
+        test(`deep link: a form in the modal on top does not open the one below again (${answer})`, async ({
+          assert,
+        }) => {
+          await visit('/items/edit')
+          await count(page, 1)
+          await name(page).fill('Typed')
+          await link(page, 'Note').click()
+          await count(page, 2)
+
+          await Promise.all([
+            page.waitForResponse((it) => it.request().method() === 'GET'),
+            button(page, answer).click(),
+          ])
+          await settle(page)
+          await count(page, 2)
+          assert.equal(await dialogs(page).last().getAttribute('aria-label'), 'Note')
+          assert.equal(await name(page).inputValue(), 'Typed')
+        })
+      }
+
+      test('a drag across the edge of the modal, either way, does not close it', async ({
+        assert,
+      }) => {
+        await open()
+        await name(page).fill('Grace')
+        const at = async (target: Locator) => {
+          const box = (await target.boundingBox())!
+          return [box.x + 20, box.y + 5] as const
+        }
+        const outside = [5, 5] as const
+        const field = await at(name(page))
+        const handle = await at(page.getByText('Handle'))
+        for (const [from, to] of [
+          [handle, outside],
+          [outside, field],
+          [field, outside],
+        ]) {
+          await page.mouse.move(...from)
+          await page.mouse.down()
+          await page.mouse.move(...to, { steps: 4 })
+          await page.mouse.up()
+          await settle(page)
+          assert.deepEqual(await log(page), [], `from ${from} to ${to}`)
+        }
+        assert.equal(await name(page).inputValue(), 'Grace')
+
+        await page.mouse.click(...outside)
+        await count(page, 0)
+      })
+
+      test('a click sent by a test closes it, after a real one inside', async () => {
+        await open()
+        await name(page).click()
+        await dialogs(page).evaluate((it: HTMLElement) => it.click())
+        await count(page, 0)
+      })
+
+      for (const opener of ['Edit', 'Wrapped']) {
+        test(`a click for a new tab is left to the browser (${opener})`, async ({ assert }) => {
+          await visit('/items')
+          const [tab] = await Promise.all([
+            page.context().waitForEvent('page'),
+            link(page, opener).click({ modifiers: ['ControlOrMeta'] }),
+          ])
+          await tab.waitForURL('**/items/edit')
+          await settle(page)
+          assert.equal(await dialogs(page).count(), 0)
+        })
+      }
+
+      test('a link with data, which its address does not have, opens the modal', async ({
+        assert,
+      }) => {
+        await visit('/items')
+        const [request] = await Promise.all([
+          page.waitForRequest('**/items/edit*'),
+          link(page, 'With data').click({ modifiers: ['ControlOrMeta'] }),
+        ])
+        assert.include(request.url(), 'month=5')
+        await count(page, 1)
       })
 
       test('a refused opening shows nothing, is told once, and can be retried', async ({

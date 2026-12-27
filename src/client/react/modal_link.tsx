@@ -14,6 +14,7 @@ import {
 } from 'react'
 
 import { getConfig } from '../core/config.ts'
+import { isBrowserClick } from '../core/link.ts'
 import type { HttpMethod, ModalOptions } from '../core/types.ts'
 import { useModalStack } from './context.ts'
 import type { PrefetchMode, PrefetchOption } from './types.ts'
@@ -162,6 +163,7 @@ export function ModalLink({
 
   const handle = useCallback(
     async (event?: MouseEvent) => {
+      if (isBrowserClick(event, { href, method, data })) return
       event?.preventDefault()
       if (loading) {
         return

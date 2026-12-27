@@ -15,6 +15,7 @@ import {
 } from 'vue'
 
 import { getConfig } from '../core/config.ts'
+import { isBrowserClick } from '../core/link.ts'
 import type { HttpMethod, ModalOptions } from '../core/types.ts'
 import { useModalStack } from './context.ts'
 import type { PrefetchMode, PrefetchOption } from './types.ts'
@@ -110,6 +111,7 @@ export const ModalLink = defineComponent({
     })
 
     const handle = async (event?: MouseEvent) => {
+      if (isBrowserClick(event, props)) return
       event?.preventDefault()
       if (loading.value) return
 

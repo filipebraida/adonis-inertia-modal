@@ -61,6 +61,8 @@ interface SyncedPage {
 /** Fed by <ModalRoot> with every Inertia page; the same for React and Vue. */
 export class PageSync {
   #current: SyncedPage | undefined
+  /** The id of the modal that came with the page, rather than from a link. */
+  #own: string | undefined
   #opening = new AbortController()
 
   constructor(
@@ -112,6 +114,14 @@ export class PageSync {
       return
     }
 
+    // The page's own modal again, with others opened over it since: a form sent from
+    // one of those came back to the page. The page behind it may have changed with that.
+    const own = this.#own ? this.stack.get(this.#own) : undefined
+    if (own?.component === modal.component) {
+      this.stack.updateProps(own.id, modal.props)
+      return
+    }
+
     /**
      * If the top modal is the same one re-rendered (same component + backdrop) —
      * e.g. a validation redirect-back re-rendered the modal route with a fresh
@@ -125,9 +135,9 @@ export class PageSync {
     }
 
     const { redirectUrl } = modal
-    this.stack.push(modal, {
+    this.#own = this.stack.push(modal, {
       url: page.url,
       leave: redirectUrl ? (hooks) => this.leave(redirectUrl, hooks) : undefined,
-    })
+    }).id
   }
 }

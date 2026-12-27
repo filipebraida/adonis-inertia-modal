@@ -491,6 +491,30 @@ test.group('core | PageSync', () => {
     assert.isTrue(stack.get('p1')?.isOpen)
   })
 
+  test('the page of a modal with others on top updates it, and only it', ({ assert }) => {
+    const { stack, pages } = syncing()
+    const user = (name: string, key: string) => ({ ...pageModal, props: { name }, key })
+    pages.sync({ url: '/users/1/edit', props: { modal: user('Ada', 'p1') } })
+    stack.push({ ...user('Grace', 'k1') }, { url: '/users/2/edit' }) // the same page, another user
+    stack.push({ component: 'roles/pick', props: {}, key: 'k2', baseUrl: '/users' })
+
+    const errors = { name: 'x' }
+    pages.sync({ url: '/users/1/edit', props: { modal: user('Ada L.', 'p2'), errors } })
+    pages.sync({ url: '/users/1/edit', props: { modal: user('Ada B.', 'p3') } })
+    stack.remove('k2')
+    // The page behind may depend on what was saved.
+    const moved = { ...user('Ada C.', 'p4'), baseUrl: '/teams/2' }
+    pages.sync({ url: '/users/1/edit', props: { modal: moved } })
+
+    assert.deepEqual(
+      stack.getSnapshot().map(({ id, props }) => [id, props.name]),
+      [
+        ['p1', 'Ada C.'],
+        ['k1', 'Grace'],
+      ]
+    )
+  })
+
   test('a reload of the page does not bring back a modal already closed on it', ({ assert }) => {
     const { stack, pages } = syncing()
     pages.sync({ url: '/users/1/edit', props: { modal: pageModal } }) // no redirectUrl

@@ -3,6 +3,17 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- **Deep links:** submitting a form in a modal stacked over one opened at its own
+  address no longer opens that one a second time. It is updated in place instead.
+- **`<ModalLink>`:** a click with Ctrl, Cmd, Shift or Alt on a link is left to the
+  browser, which opens the modal's address in a new tab or window.
+- **Click outside:** letting go of the mouse outside after selecting text from inside
+  no longer closes the modal.
+
 ## 1.1.0 — 2026-12-27
 
 Closing, focus and failures behave as an app expects, and a modal can ask before it

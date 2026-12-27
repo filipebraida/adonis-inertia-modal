@@ -12,6 +12,14 @@ import {
 } from '../../../src/client/react/index.ts'
 import { expose, isExplicit, isGuarded, isLong, log, longText, say } from './setup.ts'
 
+function Wrapped({ href, children, ...rest }: any) {
+  return (
+    <span {...rest}>
+      <a href={href}>{children}</a>
+    </span>
+  )
+}
+
 function Items() {
   const page = usePage<{ saved: number }>()
   return (
@@ -23,6 +31,12 @@ function Items() {
       </ModalLink>
       <ModalLink href="/items/edit" history>
         Edit with history
+      </ModalLink>
+      <ModalLink href="/items/edit" data={{ month: 5 }}>
+        With data
+      </ModalLink>
+      <ModalLink href="/items/edit" as={Wrapped}>
+        Wrapped
       </ModalLink>
       <ModalLink href="/drafts" method="post" data={{ name: 'Draft' }}>
         New
@@ -69,6 +83,8 @@ function Edit({ name }: { name: string }) {
       <button onClick={close}>Cancel</button>
       <button onClick={closeAll}>Close all</button>
       <ModalLink href="/items/edit">Another</ModalLink>
+      <ModalLink href="/items/note">Note</ModalLink>
+      <p onMouseDown={(event) => event.stopPropagation()}>Handle</p>
       <button popoverTarget="tips">Tips</button>
       <div id="tips" popover="auto">
         Some tips
@@ -83,6 +99,16 @@ function Edit({ name }: { name: string }) {
   )
 }
 
+function Note() {
+  const send = (name: string) => router.put('/items', { name, to: '/items/edit' })
+  return (
+    <Modal aria-label="Note">
+      <button onClick={() => send('x')}>Refuse</button>
+      <button onClick={() => send('Grace')}>Accept</button>
+    </Modal>
+  )
+}
+
 const pages: Record<string, ComponentType<any>> = {
   items: Items,
   other: () => (
@@ -92,6 +118,7 @@ const pages: Record<string, ComponentType<any>> = {
     </>
   ),
   edit: Edit,
+  note: Note,
 }
 
 createInertiaApp({

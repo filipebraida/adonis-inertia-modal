@@ -68,6 +68,9 @@ interface DialogEvent {
   preventDefault(): void
 }
 
+/** Dialogs whose last mouse press began or ended on their content. */
+const touchedInside = new WeakSet<object>()
+
 /**
  * The listeners of a modal <dialog>. The browser is what decides that Esc (or
  * Android's back) is for the dialog: `cancel` only fires when nothing open
@@ -99,9 +102,21 @@ export function dialogListeners(modal: {
       dismiss()
       if (modal.isOpen()) openDialog(event.currentTarget as HTMLDialogElement)
     },
-    // Clicking the backdrop lands on the <dialog> element itself.
-    onClick(event: DialogEvent) {
-      if (isOwn(event) && modal.closeOnClickOutside) dismiss()
+    /** For the capture phase: the content may stop the event. */
+    onPress(event: DialogEvent) {
+      if (isOwn(event)) touchedInside.delete(event.currentTarget as object)
+      else touchedInside.add(event.currentTarget as object)
+    },
+    onRelease(event: DialogEvent) {
+      if (!isOwn(event)) touchedInside.add(event.currentTarget as object)
+    },
+    // Clicking the backdrop lands on the <dialog> element itself. So does a drag across
+    // the edge of the panel, such as selecting text, which is not a click outside. A
+    // click with no press before it (`detail` is 0) was sent by code.
+    onClick(event: DialogEvent & { detail: number }) {
+      if (!isOwn(event)) return
+      if (event.detail > 0 && touchedInside.has(event.currentTarget as object)) return
+      if (modal.closeOnClickOutside) dismiss()
     },
   }
 }

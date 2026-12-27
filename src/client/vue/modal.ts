@@ -139,6 +139,12 @@ export const Modal = defineComponent({
 
       const { name, onBeforeClose, ...presentation } = props
       const view = resolvePresentation(presentation, m.config)
+      const { onPress, onRelease, ...listeners } = dialogListeners({
+        closeExplicitly: view.closeExplicitly,
+        closeOnClickOutside: view.closeOnClickOutside,
+        isOpen: () => instance?.get(m.id)?.isOpen === true,
+        close: m.close,
+      })
 
       return h(
         'dialog',
@@ -150,12 +156,9 @@ export const Modal = defineComponent({
           'aria-label': attrs['aria-label'] as string | undefined,
           'aria-labelledby': attrs['aria-labelledby'] as string | undefined,
           'aria-describedby': attrs['aria-describedby'] as string | undefined,
-          ...dialogListeners({
-            closeExplicitly: view.closeExplicitly,
-            closeOnClickOutside: view.closeOnClickOutside,
-            isOpen: () => instance?.get(m.id)?.isOpen === true,
-            close: m.close,
-          }),
+          ...listeners,
+          'onMousedownCapture': onPress,
+          'onMouseupCapture': onRelease,
         },
         [
           h(

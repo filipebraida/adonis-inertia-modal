@@ -14,6 +14,14 @@ import { expose, isExplicit, isGuarded, isLong, log, longText, say } from './set
 const button = (text: string, onClick: (event: MouseEvent) => void) =>
   h('button', { onClick }, text)
 
+const Wrapped = defineComponent({
+  props: { href: String },
+  setup:
+    (props, { slots }) =>
+    () =>
+      h('span', h('a', { href: props.href }, slots.default?.())),
+})
+
 const Items = defineComponent(() => {
   const page = usePage<{ saved: number }>()
   return () => [
@@ -25,6 +33,8 @@ const Items = defineComponent(() => {
       () => 'Edit'
     ),
     h(ModalLink, { href: '/items/edit', history: true }, () => 'Edit with history'),
+    h(ModalLink, { href: '/items/edit', data: { month: 5 } }, () => 'With data'),
+    h(ModalLink, { href: '/items/edit', as: Wrapped as any }, () => 'Wrapped'),
     h(ModalLink, { href: '/drafts', method: 'post', data: { name: 'Draft' } }, () => 'New'),
     h(
       ModalLink,
@@ -79,6 +89,8 @@ const Edit = defineComponent({
           h('button', { onClick: close }, 'Cancel'),
           button('Close all', closeAll),
           h(ModalLink, { href: '/items/edit' }, () => 'Another'),
+          h(ModalLink, { href: '/items/note' }, () => 'Note'),
+          h('p', { onMousedown: (event: Event) => event.stopPropagation() }, 'Handle'),
           h('button', { popovertarget: 'tips' }, 'Tips'),
           h('div', { id: 'tips', popover: 'auto' }, 'Some tips'),
           asking.value
@@ -92,10 +104,20 @@ const Edit = defineComponent({
   },
 })
 
+const Note = defineComponent(() => {
+  const send = (name: string) => router.put('/items', { name, to: '/items/edit' })
+  return () =>
+    h(Modal, { 'aria-label': 'Note' }, () => [
+      button('Refuse', () => send('x')),
+      button('Accept', () => send('Grace')),
+    ])
+})
+
 const pages: Record<string, Component> = {
   items: Items,
   other: defineComponent(() => () => [h('h1', 'Other'), h(ModalRoot)]),
   edit: Edit,
+  note: Note,
 }
 
 createInertiaApp({
