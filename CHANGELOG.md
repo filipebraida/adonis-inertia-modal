@@ -3,7 +3,10 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 1.1.0 — 2026-12-27
+
+Closing, focus and failures behave as an app expects, and a modal can ask before it
+closes. No option or export was removed, but read "Changed" before updating.
 
 ### Fixed
 
@@ -39,9 +42,10 @@ This project adheres to [Semantic Versioning](https://semver.org).
 
 - `onBeforeClose` on `<Modal>` (`@before-close` in Vue): return `false` to keep it open.
 - `close({ force: true })`, which does not ask.
-- `closeLabel` (also in `putConfig`), and `aria-label`, `aria-labelledby` and
-  `aria-describedby` on the dialog.
-- `--im-*` CSS variables for the backdrop and the panel.
+- **Accessibility and translation:** `aria-label`, `aria-labelledby` and
+  `aria-describedby` name the dialog, and `closeLabel` (also in `putConfig`) translates
+  the name of the close button.
+- **Styling:** `--im-*` CSS variables for the backdrop and the panel.
 
 ### Changed
 
@@ -64,6 +68,12 @@ What an app may notice, with no change to its code:
 - A deep-linked modal waits for its backdrop to close, so a story or a test that builds
   the page by hand must answer the visit to `redirectUrl`.
 - The panel no longer has a minimum width of 340px (380px for slideovers).
+
+### Known limits
+
+- With `history`, Back is a navigation that has already happened when `onBeforeClose`
+  is asked: a refusal keeps the modal open, but not its history entry, nor always what
+  was typed. Leave `history` off for a form that must not be lost.
 
 ## 1.0.0 — 2026-08-22
 
