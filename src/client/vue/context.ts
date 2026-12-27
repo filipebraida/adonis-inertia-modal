@@ -41,7 +41,9 @@ export const modalStackKey: InjectionKey<ModalContext> = Symbol('adonis-inertia-
 export function useModalStack(): ModalContext {
   const context = inject(modalStackKey)
   if (!context) {
-    throw new Error('adonis-inertia-modal: install the modal plugin — app.use(modal, { resolve })')
+    throw new Error(
+      'adonis-inertia-modal: install the modal plugin — app.use(modal, { resolveComponent })'
+    )
   }
   return context
 }

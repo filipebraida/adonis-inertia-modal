@@ -84,7 +84,7 @@ There is also an [`llms.txt`](https://filipe.braida.com.br/adonis-inertia-modal/
 ## Contributing
 
 Bug reports, reproductions and pull requests are welcome. See
-[CONTRIBUTING.md](./CONTRIBUTING.md) for the setup, the checks and how PRs are
+[CONTRIBUTING.md](https://github.com/filipebraida/adonis-inertia-modal/blob/main/CONTRIBUTING.md) for the setup, the checks and how PRs are
 integrated.
 
 ## Credits
