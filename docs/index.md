@@ -12,23 +12,30 @@ home:
   start: { text: Get started, link: /start/getting-started }
   command: node ace add adonis-inertia-modal
   code: { title: Your code, text: 'A link, and a route that answers with a modal.', runs: 12 }
-  demo: { title: Their page, text: 'The modal opens over it, and a save changes the row.', run: Run it }
+  demo:
+    { title: Their page, text: 'The modal opens over it, and a save changes the row.', run: Run it }
   features:
     title: What you get
     all: Getting started
     items:
       - title: An address for each modal
         text: 'Share it, and it opens with the page behind it and the modal on top.'
-        link: /start/getting-started#return-a-modal
+        link: /start/how-it-works
       - title: The page stays as it was
         text: What was typed and scrolled under the modal is still there when it closes.
-        link: /start/getting-started#open-it-with-modallink
+        link: /modals/links
       - title: Errors in the form
         text: A refused form keeps its modal open, with what was typed and the errors.
-        link: /start/getting-started#save-from-the-modal
+        link: /modals/forms
       - title: The browser's own dialog
         text: Focus stays inside, Esc closes, and the focus goes back to what opened it.
-        link: /start/getting-started#write-the-modals-page
+        link: /modals/accessibility
+      - title: A question before leaving
+        text: A form can refuse to close until the person agrees to lose the changes.
+        link: /modals/closing
+      - title: Modals over modals
+        text: One can open another, hear what was chosen in it and carry on.
+        link: /modals/stacking
 ---
 
 ```tsx

@@ -23,3 +23,4 @@ playground
 # The documentation site
 site/.vitepress/dist
 site/.vitepress/cache
+site/.examples

@@ -18,5 +18,6 @@ you checked by hand.
 
 - [ ] `npm run lint` and `npm run quick:test` pass
 - [ ] Behaviour changes have tests
-- [ ] React and Vue stay at parity (or the README claim is updated here)
+- [ ] React and Vue stay at parity (or the page in `docs/` says how they differ)
+- [ ] The pages in `docs/` say what changed for an app
 - [ ] Commit messages follow Conventional Commits

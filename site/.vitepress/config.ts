@@ -39,7 +39,7 @@ export default defineConfig({
       notes: [
         'For AdonisJS 7 with Inertia 3, in React 19 or Vue 3.5.',
         'Start with Getting started: from the install to a form that saves from a modal.',
-        `The rest of the documentation is in the README: https://github.com/${REPO}#readme`,
+        'Props, events and options are in the pages under Reference.',
         'A page shows React and Vue one after the other, each under its name.',
       ].join('\n'),
     }),
@@ -66,13 +66,41 @@ export default defineConfig({
       copyright: 'For AdonisJS 7 with Inertia, in React 19 or Vue 3.5',
     },
     nav: [
-      { text: 'Docs', link: '/start/getting-started', activeMatch: '^/(?!changelog|$)' },
+      { text: 'Docs', link: '/start/getting-started', activeMatch: '^/(?!reference/|changelog|$)' },
+      { text: 'Reference', link: '/reference/components', activeMatch: '^/reference/' },
       { text: 'Changelog', link: '/changelog' },
       { text: 'GitHub', link: `https://github.com/${REPO}`, noIcon: true },
     ],
     sidebar: [
-      group('Start', [['Getting started', '/start/getting-started']]),
-      group('Operate', [['Changelog', '/changelog']]),
+      group('Start', [
+        ['Getting started', '/start/getting-started'],
+        ['How it works', '/start/how-it-works'],
+      ]),
+      group('Server', [
+        ['Return a modal', '/server/modals'],
+        ['Props that load later', '/server/props'],
+      ]),
+      group('Modals', [
+        ['Links', '/modals/links'],
+        ['Closing', '/modals/closing'],
+        ['Forms', '/modals/forms'],
+        ['Errors', '/modals/errors'],
+        ['Stacking and events', '/modals/stacking'],
+        ['Open from code', '/modals/from-code'],
+        ['Accessibility', '/modals/accessibility'],
+      ]),
+      group('Look', [
+        ['Styling', '/look/styling'],
+        ['Popovers and selects', '/look/popovers'],
+      ]),
+      group('Operate', [
+        ['Testing', '/operate/testing'],
+        ['Changelog', '/changelog'],
+      ]),
+      group('Reference', [
+        ['Components and hooks', '/reference/components'],
+        ['Configuration', '/reference/configuration'],
+      ]),
     ],
   },
 })

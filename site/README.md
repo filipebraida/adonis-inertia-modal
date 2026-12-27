@@ -13,7 +13,7 @@ npm run dev
 
 `npm run build` writes the site to `.vitepress/dist`, and `npm test` checks
 that build: links and headings, colours and contrast, the React and Vue
-switch, phones, the demo and its modal, and what agents read (`llms.txt` and the `.md` of
+switch, phones, the demo and its modal, the examples of the pages, and what agents read (`llms.txt` and the `.md` of
 each page, which only the build writes). A push to `main` publishes it
 (`.github/workflows/docs.yml`).
 

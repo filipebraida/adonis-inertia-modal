@@ -12,9 +12,8 @@ You need an AdonisJS 7 app with Inertia already set up, and a page to open the
 modal from. The examples use a list of users, whose route is named
 `users.index`.
 
-What this page leaves out is in the [README](../../README.md). If you already
-use the package, the [changelog](../changelog.md) says what each version
-changed.
+If you already use the package, the [changelog](../changelog.md) says what each
+version changed.
 
 ## Requirements
 
@@ -84,10 +83,7 @@ import { modal } from 'adonis-inertia-modal/vue'
 import { createApp, h, type DefineComponent } from 'vue'
 
 const resolve = (name: string) =>
-  resolvePageComponent(
-    `./pages/${name}.vue`,
-    import.meta.glob<DefineComponent>('./pages/**/*.vue')
-  )
+  resolvePageComponent(`./pages/${name}.vue`, import.meta.glob<DefineComponent>('./pages/**/*.vue'))
 
 createInertiaApp({
   resolve,
@@ -186,6 +182,8 @@ The same route opens in two ways:
   the address of that page, so a reload shows it without the modal.
 - **At its own address**, typed or shared, as `/users/1/edit`. The server draws
   the page behind it, with the modal on top, and a reload keeps both.
+
+[How it works](./how-it-works.md) explains the difference.
 
 ## Write the modal's page
 
@@ -385,16 +383,29 @@ The method knows nothing about the modal. It redirects back, as for any form:
 
 ```ts
 // app/controllers/users_controller.ts
+import type { HttpContext } from '@adonisjs/core/http'
+import User from '#models/user'
 import { updateUserValidator } from '#validators/user'
 
-// inside UsersController
-async update({ request, params, response }: HttpContext) {
-  const user = await User.findOrFail(params.id)
-  await user.merge(await request.validateUsing(updateUserValidator)).save()
+export default class UsersController {
+  // …edit, as above
 
-  return response.redirect().back()
+  async update({ request, params, response }: HttpContext) {
+    const user = await User.findOrFail(params.id)
+    await user.merge(await request.validateUsing(updateUserValidator)).save()
+
+    return response.redirect().back()
+  }
 }
 ```
 
 When validation fails, the modal stays open with what was typed and the errors
 of each field. A redirect to another page closes it.
+
+## Where to go next
+
+- [Closing](../modals/closing.md): ask before discarding a form
+- [Errors](../modals/errors.md): tell the person when a modal cannot open
+- [Styling](../look/styling.md): sizes, colours and a dark theme
+- [Popovers and selects](../look/popovers.md): read it before using a select from a
+  component library in a modal
