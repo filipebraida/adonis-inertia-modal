@@ -10,7 +10,7 @@
 import { execFileSync } from 'node:child_process'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, posix, resolve } from 'node:path'
 
 const root = join(import.meta.dirname, '..')
 
@@ -68,13 +68,25 @@ await mkdir(out, { recursive: true })
 const [pack] = JSON.parse(
   run('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', out], root)
 )
-const stray = pack.files
-  .map((file: { path: string }) => file.path)
-  .filter(
-    (path: string) =>
-      !/^(build\/(?!bin|tests)|(README|LICENSE)\.md$|package\.json$|styles\.css$)/.test(path)
-  )
+const packed: string[] = pack.files.map((file: { path: string }) => file.path)
+const allowed = [
+  /^build\/(?!bin|tests)/,
+  /^(README|LICENSE|CHANGELOG)\.md$/,
+  /^(package\.json|styles\.css|docs\/changelog\.md|skills\/adonis-inertia-modal\/SKILL\.md)$/,
+  /^docs\/(start|server|modals|look|operate|reference)\/[^/]+\.md$/,
+]
+const stray = packed.filter((path) => !allowed.some((it) => it.test(path)))
 if (stray.length > 0) throw new Error(`Packed by mistake: ${stray.join(', ')}`)
+
+// The skill sends an agent to these pages, and the pages to each other.
+if (!packed.includes('skills/adonis-inertia-modal/SKILL.md')) throw new Error('No skill packed')
+for (const path of packed.filter((it) => /^(docs|skills)[/]/.test(it))) {
+  const text = await readFile(join(root, path), 'utf8')
+  for (const [, link] of text.matchAll(/\]\((\.[^)#\s]+)/g)) {
+    const target = posix.join(posix.dirname(path), link)
+    if (!packed.includes(target)) throw new Error(`${path}: ${link} is not in the package`)
+  }
+}
 
 for (const [adapter, { packages, types, other }] of Object.entries(adapters)) {
   const app = join(out, adapter)

@@ -1,0 +1,138 @@
+@import 'adonis-inertia-modal/styles.css';
+
+.demo {
+  overflow: hidden;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 14px;
+  background: var(--vp-c-bg-elv);
+  color: var(--docs-heading);
+}
+
+.demo-bar {
+  border-bottom: 1px solid var(--vp-c-divider);
+  padding: 12px 16px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.demo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+}
+
+.demo-row + .demo-row {
+  border-top: 1px solid var(--vp-c-divider);
+}
+
+.demo-user {
+  min-width: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.demo-name {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.demo-role {
+  font-size: 14px;
+  color: var(--vp-c-text-2);
+}
+
+.demo-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 40px;
+  border: 1px solid var(--vp-c-border);
+  border-radius: 8px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--docs-heading);
+}
+
+.demo-button:hover {
+  background: var(--vp-c-bg-soft);
+}
+
+/* The modal, themed as an app would. */
+
+.im-dialog {
+  --im-backdrop: rgb(16 22 19 / 55%);
+  --im-panel-background: var(--vp-c-bg-elv);
+  --im-panel-color: var(--vp-c-text-1);
+  --im-panel-radius: 14px;
+  padding-inline: 16px;
+}
+
+.dark .im-panel {
+  border: 1px solid var(--vp-c-divider);
+}
+
+.im-panel h2 {
+  margin: 0 28px 18px 0;
+  font-size: 22px;
+  color: var(--docs-heading);
+  overflow-wrap: anywhere;
+}
+
+.im-panel label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.im-panel input {
+  border: 1px solid var(--vp-c-text-2);
+  border-radius: 8px;
+  padding: 9px 12px;
+  width: 100%;
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--docs-heading);
+}
+
+.im-panel input:focus-visible {
+  outline: 3px solid var(--vp-c-brand-1);
+  outline-offset: 1px;
+}
+
+.im-panel input[aria-invalid='true'] {
+  border-color: var(--demo-error);
+}
+
+.im-panel [role='alert'] {
+  margin: 6px 0 10px;
+  min-height: 21px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--demo-error);
+}
+
+:root {
+  --demo-error: #a3261b;
+}
+
+.dark {
+  --demo-error: #f2a199;
+}
+
+.demo-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.demo-save,
+.demo-save:hover {
+  border-color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-1);
+  color: var(--docs-on-accent);
+}

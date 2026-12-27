@@ -3,6 +3,23 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- **For coding agents:** the package ships its documentation (`docs/`), this changelog and
+  a skill, `skills/adonis-inertia-modal/SKILL.md`.
+
+### Fixed
+
+- **Deep links:** submitting a form in a modal stacked over one opened at its own
+  address no longer opens that one a second time. It is updated in place instead.
+- **`<ModalLink>`:** a click with Ctrl, Cmd, Shift or Alt is left to the browser, which
+  opens the modal's address in a new tab or window. Links with `data`, `headers`, another
+  `method` or a `#name` open their modal as before.
+- **Click outside:** dragging across the edge of the modal, such as when selecting text, no
+  longer closes it.
+
 ## 1.1.0 — 2026-12-27
 
 Closing, focus and failures behave as an app expects, and a modal can ask before it

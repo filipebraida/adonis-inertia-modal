@@ -105,7 +105,7 @@ function ModalShell({
   useEffect(() => lockBodyScroll(), [])
 
   const view = resolvePresentation({ ...presentation }, modal.config)
-  const listeners = dialogListeners({
+  const { onPress, onRelease, ...listeners } = dialogListeners({
     closeExplicitly: view.closeExplicitly,
     closeOnClickOutside: view.closeOnClickOutside,
     isOpen: () => instance?.get(modal.id)?.isOpen === true,
@@ -120,6 +120,8 @@ function ModalShell({
       data-modal-index={modal.index}
       {...labels}
       {...listeners}
+      onMouseDownCapture={onPress}
+      onMouseUpCapture={onRelease}
     >
       <div
         ref={setPanelNode}

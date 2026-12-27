@@ -57,6 +57,7 @@ async function compile(adapter: string): Promise<Map<string, string>> {
 export async function startServer(adapter: string) {
   const files = await compile(adapter)
   let saved = 0
+  const records: Record<number, string> = { 1: 'Ada', 2: 'Alan' }
 
   async function handle(request: IncomingMessage, response: ServerResponse) {
     const url = new URL(request.url!, 'http://localhost')
@@ -124,7 +125,30 @@ export async function startServer(adapter: string) {
       case 'GET /other':
         return send(address, 'other')
       case 'GET /items/edit':
-        return send(address, 'items', { component: 'edit', props: { name: 'Ada' } })
+        return send(address, 'items', {
+          component: 'edit',
+          props: { name: header('x-draft') ?? 'Ada' },
+        })
+      case 'GET /items/1/edit':
+      case 'GET /items/2/edit': {
+        const id = Number(url.pathname.split('/')[2])
+        return send(address, 'items', {
+          component: 'record',
+          props: { id, name: records[id], saved },
+        })
+      }
+      case 'PUT /items/1':
+      case 'PUT /items/2': {
+        const isValid = input.name.length >= 3
+        if (isValid) {
+          saved += 1
+          records[Number(url.pathname.split('/')[2])] = input.name
+        }
+        const cookie = isValid ? {} : { 'set-cookie': 'refused=1; Path=/' }
+        return redirect(new URL(header('referer')!).pathname, cookie)
+      }
+      case 'GET /items/note':
+        return send(address, 'items', { component: 'note', props: {} })
       case 'POST /drafts':
         return send('/items', 'items', { component: 'edit', props: { name: input.name } })
       case 'GET /items/refused':

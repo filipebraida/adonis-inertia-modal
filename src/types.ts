@@ -10,8 +10,7 @@
  *
  * Keys may use dot-notation (e.g. `'stats.today'`) which is unpacked into a
  * nested object so partial reloads of `modal.props.*` work — the AdonisJS
- * Inertia adapter does not yet resolve nested/dot-notation props natively
- * (see docs/design/inertia-v3-compat.md).
+ * Inertia adapter does not yet resolve nested/dot-notation props natively.
  */
 export type ModalProps = Record<string, unknown>
 

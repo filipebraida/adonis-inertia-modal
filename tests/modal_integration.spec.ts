@@ -33,7 +33,7 @@ class AuthorTransformer extends BaseTransformer<{
 /**
  * Integration tests: exercise ModalResponse through a real booted AdonisJS app
  * (router with registered routes, InertiaManager, the modal provider patching
- * Inertia.prototype.modal). See docs/design/phases-detailed.md (Fase 0).
+ * Inertia.prototype.modal).
  */
 test.group('ModalResponse | integration', (group) => {
   let app: Awaited<ReturnType<typeof setupApp>>['app']

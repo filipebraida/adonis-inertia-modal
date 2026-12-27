@@ -79,10 +79,10 @@ tests/types/            what apps may write against the public types
 
 Two things worth knowing before you change client code:
 
-**React and Vue are expected to stay at parity.** The README states that every
-feature works the same in both. A feature landing in one adapter should land in
-the other, with the same behaviour and mirrored tests — or the README claim
-needs adjusting in the same PR.
+**React and Vue are expected to stay at parity.** The documentation
+shows every feature in both. A feature landing in one adapter should land in the
+other, with the same behaviour and mirrored tests — or its page needs to say how
+they differ, in the same PR.
 
 **The modal envelope is not the Inertia page object.** Server-side props travel
 nested under a shared `modal` prop, so anything Inertia signals through
@@ -105,6 +105,21 @@ A test that guards against a regression should **fail without your fix**.
 Check it: stash the source change, run the test, confirm it goes red, restore.
 It is the difference between a test that documents the fix and one that only
 documents that the code runs.
+
+## Documentation
+
+The pages are in `docs/` and the site that shows them in `site/`, whose
+[README](site/README.md) says how to run it. Each fact has one place: the README
+only presents the package.
+
+React and Vue examples go in pairs, between the marks `<!-- react -->`,
+`<!-- vue -->` and `<!-- /framework -->`; what is true of both stays outside them.
+Start an example that is a whole file with a comment that names it. Every example is
+compiled by `node --test tests/examples.test.ts`, in `site/`.
+
+The package ships these pages and `skills/adonis-inertia-modal/SKILL.md`. A change to an
+option or to a limit usually changes the skill too. `npm run check:package` checks that
+every page they link to is packed.
 
 ## Commits and pull requests
 

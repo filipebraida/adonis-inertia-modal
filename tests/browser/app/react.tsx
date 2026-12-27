@@ -1,4 +1,4 @@
-import { createInertiaApp, router, usePage } from '@inertiajs/react'
+import { createInertiaApp, router, useForm, usePage } from '@inertiajs/react'
 import { useState, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -12,6 +12,14 @@ import {
 } from '../../../src/client/react/index.ts'
 import { expose, isExplicit, isGuarded, isLong, log, longText, say } from './setup.ts'
 
+function Wrapped({ href, children, ...rest }: any) {
+  return (
+    <span {...rest}>
+      <a href={href}>{children}</a>
+    </span>
+  )
+}
+
 function Items() {
   const page = usePage<{ saved: number }>()
   return (
@@ -23,6 +31,21 @@ function Items() {
       </ModalLink>
       <ModalLink href="/items/edit" history>
         Edit with history
+      </ModalLink>
+      <ModalLink href="/items/edit" data={{ month: 5 }}>
+        With data
+      </ModalLink>
+      <ModalLink href="/items/edit" headers={{ 'X-Draft': 'Grace' }}>
+        With headers
+      </ModalLink>
+      <ModalLink href="/items/edit" data={{}} headers={{}}>
+        With nothing
+      </ModalLink>
+      <ModalLink href="/other" navigate data={{ month: 5 }} headers={{ 'X-Draft': 'Grace' }}>
+        Full page
+      </ModalLink>
+      <ModalLink href="/items/edit" as={Wrapped}>
+        Wrapped
       </ModalLink>
       <ModalLink href="/drafts" method="post" data={{ name: 'Draft' }}>
         New
@@ -69,6 +92,8 @@ function Edit({ name }: { name: string }) {
       <button onClick={close}>Cancel</button>
       <button onClick={closeAll}>Close all</button>
       <ModalLink href="/items/edit">Another</ModalLink>
+      <ModalLink href="/items/note">Note</ModalLink>
+      <p onMouseDown={(event) => event.stopPropagation()}>Handle</p>
       <button popoverTarget="tips">Tips</button>
       <div id="tips" popover="auto">
         Some tips
@@ -83,6 +108,43 @@ function Edit({ name }: { name: string }) {
   )
 }
 
+function RecordForm({ id, name, saved }: { id: number; name: string; saved: number }) {
+  const { close } = useModal()!
+  const form = useForm({ name })
+  return (
+    <Modal aria-label={`Record ${id}`} onClose={say(`closed ${id}`)}>
+      <p>{`${name}, saved ${saved}`}</p>
+      <input
+        aria-label="Name"
+        value={form.data.name}
+        onChange={(event) => form.setData('name', event.target.value)}
+      />
+      {form.errors.name && <p role="alert">{form.errors.name}</p>}
+      <button
+        onClick={() =>
+          form.put(`/items/${id}`, { onSuccess: say(`success ${id}`), onError: say(`error ${id}`) })
+        }
+      >
+        Save
+      </button>
+      <button onClick={close}>Cancel</button>
+      <ModalLink href="/items/2/edit" onSuccess={say('opened')} onClose={say('opener')}>
+        Second
+      </ModalLink>
+    </Modal>
+  )
+}
+
+function Note() {
+  const send = (name: string) => router.put('/items', { name, to: '/items/edit' })
+  return (
+    <Modal aria-label="Note">
+      <button onClick={() => send('x')}>Refuse</button>
+      <button onClick={() => send('Grace')}>Accept</button>
+    </Modal>
+  )
+}
+
 const pages: Record<string, ComponentType<any>> = {
   items: Items,
   other: () => (
@@ -92,6 +154,8 @@ const pages: Record<string, ComponentType<any>> = {
     </>
   ),
   edit: Edit,
+  note: Note,
+  record: RecordForm,
 }
 
 createInertiaApp({
