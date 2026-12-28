@@ -149,6 +149,8 @@ export async function startServer(adapter: string) {
       }
       case 'GET /items/task':
         return send(address, 'items', { component: 'task', props: {} })
+      case 'GET /items/message':
+        return send(address, 'items', { component: 'message', props: {} })
       case 'GET /items/note':
         return send(address, 'items', { component: 'note', props: {} })
       case 'POST /drafts':

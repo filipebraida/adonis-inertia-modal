@@ -6,8 +6,29 @@
 
 import { leaveDurationMs } from './transition.ts'
 
-/** Show the dialog and make sure focus is inside it. */
+/** Open the dialog, with its way in. */
 export function openDialog(dialog: HTMLDialogElement): void {
+  if (!dialog.open) forgetStyle(dialog)
+  showDialog(dialog)
+}
+
+/**
+ * `@starting-style` is only for what had no style yet, and the content, mounted before
+ * the dialog opens, may have made the browser work it out: by measuring itself or, in
+ * Chromium and WebKit, by reading a form with a <textarea>. Not hidden in the CSS until it opens,
+ * because then the content would measure nothing.
+ */
+function forgetStyle(dialog: HTMLDialogElement): void {
+  const { style } = dialog
+  const display = style.getPropertyValue('display')
+  const priority = style.getPropertyPriority('display')
+  style.setProperty('display', 'none', 'important')
+  void getComputedStyle(dialog).display // makes the browser apply it now
+  style.setProperty('display', display, priority) // an empty value removes it
+}
+
+/** Show the dialog and make sure focus is inside it. */
+function showDialog(dialog: HTMLDialogElement): void {
   if (dialog.open) {
     return
   }
@@ -109,7 +130,8 @@ export function dialogListeners(modal: {
     onClose(event: DialogEvent) {
       if (!isOwn(event) || !modal.isOpen()) return
       dismiss()
-      if (modal.isOpen()) openDialog(event.currentTarget as HTMLDialogElement)
+      // Not `openDialog`: it never left, so it has no way in to play.
+      if (modal.isOpen()) showDialog(event.currentTarget as HTMLDialogElement)
     },
     /** For the capture phase: the content may stop the event. */
     onPress(event: DialogEvent) {

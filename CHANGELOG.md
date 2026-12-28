@@ -3,6 +3,15 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- **Motion:** the entry transition now runs when the content was measured, focused or
+  scrolled while mounting. Before, the panel appeared at once; in Chromium and WebKit, a
+  `<Form>` with a `<textarea>` was enough to cause it. Content can still be measured
+  before the modal opens.
+
 ## 1.2.1 — 2026-12-28
 
 Fixes to a modal while it closes. No option or export changed. A close can still be

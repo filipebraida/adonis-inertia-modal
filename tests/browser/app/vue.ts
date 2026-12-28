@@ -1,5 +1,5 @@
-import { createInertiaApp, router, useForm, usePage } from '@inertiajs/vue3'
-import { createApp, defineComponent, h, ref, Teleport, type Component } from 'vue'
+import { createInertiaApp, Form, router, useForm, usePage } from '@inertiajs/vue3'
+import { createApp, defineComponent, h, onMounted, ref, Teleport, type Component } from 'vue'
 
 import {
   modal,
@@ -10,7 +10,7 @@ import {
   useModalContainer,
   useModalStack,
 } from '../../../src/client/vue/index.ts'
-import { expose, isExplicit, isGuarded, isLong, log, longText, say } from './setup.ts'
+import { expose, isExplicit, isGuarded, isLong, log, longText, prepare, say } from './setup.ts'
 
 const button = (text: string, onClick: (event: MouseEvent) => void) =>
   h('button', { onClick }, text)
@@ -58,6 +58,8 @@ const Items = defineComponent(() => {
       { href: '/items/task', onClose: say('opener'), onAfterLeave: say('left') },
       () => 'Task'
     ),
+    h(ModalLink, { href: '/items/message' }, () => 'Message'),
+    h(ModalLink, { href: '/items/message', config: { slideover: true } }, () => 'Message aside'),
     h(ModalLink, { href: '#local', onAfterLeave: say('left') }, () => 'Local'),
     h(Modal, { 'name': 'local', 'aria-label': 'Local' }, () => button('Act', say('act local'))),
     h(ModalRoot),
@@ -211,11 +213,36 @@ const Task = defineComponent(() => {
     )
 })
 
+/** A component of its own: inside the modal, it is mounted before the modal opens. */
+const Lines = defineComponent(() => {
+  const field = ref<HTMLTextAreaElement>()
+  onMounted(() => {
+    prepare(field.value!)
+  })
+  return () =>
+    h('textarea', {
+      'ref': field,
+      'name': 'name',
+      'aria-label': 'Name',
+      'rows': 1,
+      'value': 'line\n'.repeat(9),
+    })
+})
+
+/** Inertia's `<Form>` reads its fields when it is mounted, before the modal opens too. */
+const Message = defineComponent(
+  () => () =>
+    h(Modal, { 'aria-label': 'Message', 'closeExplicitly': isExplicit }, () =>
+      h(Form, { action: '/items', method: 'put' }, () => h(Lines))
+    )
+)
+
 const pages: Record<string, Component> = {
   items: Items,
   other: defineComponent(() => () => [h('h1', 'Other'), h(ModalRoot)]),
   edit: Edit,
   note: Note,
+  message: Message,
   task: Task,
   record: RecordForm,
 }

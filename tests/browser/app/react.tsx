@@ -1,5 +1,5 @@
-import { createInertiaApp, router, useForm, usePage } from '@inertiajs/react'
-import { useState, type ComponentType, type FormEvent } from 'react'
+import { createInertiaApp, Form, router, useForm, usePage } from '@inertiajs/react'
+import { useEffect, useRef, useState, type ComponentType, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 
@@ -12,7 +12,7 @@ import {
   useModalContainer,
   useModalStack,
 } from '../../../src/client/react/index.ts'
-import { expose, isExplicit, isGuarded, isLong, log, longText, say } from './setup.ts'
+import { expose, isExplicit, isGuarded, isLong, log, longText, prepare, say } from './setup.ts'
 
 function Wrapped({ href, children, ...rest }: any) {
   return (
@@ -61,6 +61,10 @@ function Items() {
       </ModalLink>
       <ModalLink href="/items/task" onClose={say('opener')} onAfterLeave={say('left')}>
         Task
+      </ModalLink>
+      <ModalLink href="/items/message">Message</ModalLink>
+      <ModalLink href="/items/message" config={{ slideover: true }}>
+        Message aside
       </ModalLink>
       <ModalLink href="#local" onAfterLeave={say('left')}>
         Local
@@ -205,6 +209,34 @@ function Task() {
   )
 }
 
+/** A component of its own: inside the modal, it is mounted before the modal opens. */
+function Lines() {
+  const field = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    prepare(field.current!)
+  }, [])
+  return (
+    <textarea
+      ref={field}
+      name="name"
+      aria-label="Name"
+      rows={1}
+      defaultValue={'line\n'.repeat(9)}
+    />
+  )
+}
+
+/** Inertia's `<Form>` reads its fields when it is mounted, before the modal opens too. */
+function Message() {
+  return (
+    <Modal aria-label="Message" closeExplicitly={isExplicit}>
+      <Form action="/items" method="put">
+        <Lines />
+      </Form>
+    </Modal>
+  )
+}
+
 const pages: Record<string, ComponentType<any>> = {
   items: Items,
   other: () => (
@@ -215,6 +247,7 @@ const pages: Record<string, ComponentType<any>> = {
   ),
   edit: Edit,
   note: Note,
+  message: Message,
   task: Task,
   record: RecordForm,
 }
