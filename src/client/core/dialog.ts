@@ -50,12 +50,13 @@ export function leaveDialog(
     }
     done()
   }
+  // Marked first: the way out may have a duration of its own.
+  if (dialog?.open) dialog.setAttribute('data-leaving', '')
   const ms = dialog?.open ? leaveDurationMs(dialog, panel) : 0
   if (ms <= 0) {
     finish()
     return () => {}
   }
-  dialog?.setAttribute('data-leaving', '')
   // A <dialog> of the app, open in the panel, does not become inert along with it.
   // Those of other modals have their own closing.
   const inner = panel?.querySelectorAll<HTMLElement>('dialog:not([data-modal-id])') ?? []

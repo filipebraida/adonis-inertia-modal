@@ -106,6 +106,17 @@ The panel takes 150 ms to enter and to leave. The way in uses
 dialog while the panel's `transition-duration` lasts. Change that duration in your
 CSS and the modal waits for it. There is no motion for those who ask for less.
 
+For a way out with a duration of its own, set it under `data-leaving`:
+
+```css
+.im-dialog[data-leaving] .im-panel,
+.im-dialog[data-leaving]::backdrop {
+  transition-duration: 100ms;
+}
+```
+
+The modal waits for the panel only, so do not make the shade take longer than it.
+
 ## Bottom sheet on small screens
 
 A panel taller than the screen scrolls with the dialog. For a sheet at the bottom,

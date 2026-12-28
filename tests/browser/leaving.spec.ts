@@ -351,6 +351,69 @@ for (const engine of engines) {
         })
       }
 
+      /** The panel's CSS, the wait it asks for in ms, and whether less motion is asked. */
+      const enters = '.im-panel { transition-duration: 300ms }'
+      const own = (css: string) => `${enters} .im-dialog[data-leaving] .im-panel { ${css} }`
+      const waits: Record<string, [css: string, wait: number, reduced?: boolean]> = {
+        'shorter than the way in': [own('transition-duration: 100ms'), 100],
+        'longer than the way in': [own('transition-duration: 600ms'), 600],
+        'none': [own('transition: none'), 0],
+        'of zero': [own('transition-duration: 0s'), 0],
+        'the same both ways': [enters, 300],
+        'an animation': [
+          `@keyframes gone { to { opacity: 0 } } ${own('transition: none; animation: gone 500ms')}`,
+          500,
+        ],
+        'that of no animation': [own('transition: none; animation-duration: 500ms'), 0],
+        'longer, but less motion is asked': [own('transition-duration: 600ms'), 0, true],
+        'not that of a shorter backdrop': [
+          `${own('transition-duration: 400ms')} .im-dialog::backdrop { transition-duration: 50ms }`,
+          400,
+        ],
+        'not that of a longer backdrop': [
+          `${own('transition-duration: 100ms')} .im-dialog::backdrop { transition-duration: 600ms }`,
+          100,
+        ],
+      }
+      for (const [what, [css, wait, reduced]] of Object.entries(waits)) {
+        test(`it stays as long as its way out lasts: ${what}`, async ({ assert }) => {
+          if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' })
+          await visit('/items')
+          await page.addStyleTag({ content: css })
+          await link('Task').click()
+          await count(1)
+          await page.clock.runFor(1000)
+          await hold()
+          await close.Cancel()
+          if (wait > 0) {
+            await leaving()
+            await page.clock.runFor(wait)
+            assert.equal(await page.locator('dialog.im-dialog[open]').count(), 1)
+            await page.clock.runFor(50)
+          }
+          await count(0) // the clock is stopped: nothing more was waited for
+          assert.deepEqual(await closing(), closedOnce)
+          assert.equal(await focused(), 'Task')
+        })
+      }
+
+      test('closed while it enters, it stays as long as its way out lasts', async ({ assert }) => {
+        await visit('/items')
+        await page.addStyleTag({
+          content: `.im-panel { transition-duration: 5s }
+            .im-dialog[data-leaving] .im-panel { transition-duration: 100ms }`,
+        })
+        await link('Task').click()
+        await count(1)
+        await hold()
+        await close.code()
+        await leaving()
+        await page.clock.runFor(150)
+        await count(0)
+        assert.deepEqual(await closing(), closedOnce)
+        assert.equal(await focused(), 'Task')
+      })
+
       test('closed before it finished entering, time after time', async ({ assert }) => {
         await visit('/items')
         for (let i = 0; i < 3; i++) {
