@@ -264,6 +264,48 @@ for (const engine of engines) {
         }
       })
 
+      test('a local modal opened again while it leaves is seen and works', async ({ assert }) => {
+        await visit('/items')
+        const openLocal = () => link('Local').evaluate((it: HTMLElement) => it.click())
+        await openLocal()
+        await count(1)
+        await page.clock.runFor(1000)
+        await hold()
+        await close.Esc()
+        await leaving()
+        await openLocal()
+        await page.clock.runFor(1000)
+        await page.clock.resume()
+        await count(1)
+        await inTop('Act').click()
+        assert.deepEqual(await acts(), ['act local'])
+        await page.waitForFunction(
+          () => getComputedStyle(document.querySelector('dialog[open] .im-panel')!).opacity === '1'
+        )
+        await close.Esc()
+        await count(0)
+        assert.deepEqual(await closing(), ['left', 'left'])
+      })
+
+      test('a local modal opened again and closed while it leaves goes too', async ({ assert }) => {
+        await visit('/items')
+        const openLocal = () => link('Local').evaluate((it: HTMLElement) => it.click())
+        await openLocal()
+        await count(1)
+        await page.clock.runFor(1000)
+        await hold()
+        await close.Esc()
+        await leaving()
+        await openLocal()
+        await page.evaluate(() => (window as any).closeAll())
+        await release()
+        await page.waitForFunction(() => !document.querySelector('dialog[data-modal-id]'))
+        assert.deepEqual(await closing(), ['left', 'left'])
+        await openLocal()
+        await inTop('Act').click()
+        assert.deepEqual(await acts(), ['act local'])
+      })
+
       test('with less motion it goes at once, whenever that is asked', async ({ assert }) => {
         await page.emulateMedia({ reducedMotion: 'reduce' })
         await open()

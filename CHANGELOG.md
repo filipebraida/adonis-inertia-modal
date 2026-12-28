@@ -12,6 +12,8 @@ This project adheres to [Semantic Versioning](https://semver.org).
   after Cancel or Esc still sent it. This covers what is open inside it, a popover or a
   `<dialog>` of your own. The focus now leaves the content when the transition starts, not
   when it ends, so a `blur` handler there runs that much sooner.
+- **Local modals:** one opened again while it was still leaving is shown. It closed by
+  itself before, or, in Vue, stayed in the stack if it was closed too in that time.
 
 ## 1.2.0 — 2026-12-27
 

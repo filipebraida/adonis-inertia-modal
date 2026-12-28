@@ -123,7 +123,13 @@ export const Modal = defineComponent({
       if (isOpen) open()
       else if (modal.value) leave(modal.value.id)
     }
-    watch(() => modal.value?.isOpen ?? false, show, { flush: 'post' })
+    watch(
+      [() => modal.value?.id, () => modal.value?.isOpen ?? false],
+      ([, isOpen]) => show(isOpen),
+      {
+        flush: 'post',
+      }
+    )
     // Drives the initial state — NOT an immediate watcher, which would run during
     // setup, before the dialog ref is attached.
     onMounted(() => show(modal.value?.isOpen ?? false))
@@ -149,6 +155,8 @@ export const Modal = defineComponent({
       return h(
         'dialog',
         {
+          // A local modal opened again while it leaves is another one, with its own <dialog>.
+          'key': m.id,
           'ref': dialog,
           'class': view.dialogClass,
           'data-modal-id': m.id,

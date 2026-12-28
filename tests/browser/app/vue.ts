@@ -25,6 +25,7 @@ const Wrapped = defineComponent({
 
 const Items = defineComponent(() => {
   const page = usePage<{ saved: number }>()
+  Object.assign(window, { closeAll: useModalStack().closeAll })
   return () => [
     h('h1', 'Items'),
     h('p', { id: 'saved' }, String(page.props.saved)),
@@ -57,6 +58,8 @@ const Items = defineComponent(() => {
       { href: '/items/task', onClose: say('opener'), onAfterLeave: say('left') },
       () => 'Task'
     ),
+    h(ModalLink, { href: '#local', onAfterLeave: say('left') }, () => 'Local'),
+    h(Modal, { 'name': 'local', 'aria-label': 'Local' }, () => button('Act', say('act local'))),
     h(ModalRoot),
   ]
 })

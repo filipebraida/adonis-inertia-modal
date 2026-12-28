@@ -24,6 +24,7 @@ function Wrapped({ href, children, ...rest }: any) {
 
 function Items() {
   const page = usePage<{ saved: number }>()
+  Object.assign(window, { closeAll: useModalStack().closeAll })
   return (
     <>
       <h1>Items</h1>
@@ -61,6 +62,12 @@ function Items() {
       <ModalLink href="/items/task" onClose={say('opener')} onAfterLeave={say('left')}>
         Task
       </ModalLink>
+      <ModalLink href="#local" onAfterLeave={say('left')}>
+        Local
+      </ModalLink>
+      <Modal name="local" aria-label="Local">
+        <button onClick={say('act local')}>Act</button>
+      </Modal>
       <ModalRoot />
     </>
   )

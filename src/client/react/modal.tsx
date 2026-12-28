@@ -191,6 +191,8 @@ export function Modal({
 
   return (
     <ModalShell
+      // A local modal opened again while it leaves is another one: it gets its own <dialog>.
+      key={modal.id}
       modal={modal}
       onBeforeClose={onBeforeClose}
       onClose={onClose}
