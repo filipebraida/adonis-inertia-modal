@@ -1,5 +1,6 @@
 import { createInertiaApp, router, useForm, usePage } from '@inertiajs/react'
-import { useState, type ComponentType } from 'react'
+import { useState, type ComponentType, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 
 import {
@@ -8,6 +9,7 @@ import {
   ModalRoot,
   ModalStackProvider,
   useModal,
+  useModalContainer,
   useModalStack,
 } from '../../../src/client/react/index.ts'
 import { expose, isExplicit, isGuarded, isLong, log, longText, say } from './setup.ts'
@@ -22,6 +24,7 @@ function Wrapped({ href, children, ...rest }: any) {
 
 function Items() {
   const page = usePage<{ saved: number }>()
+  Object.assign(window, { closeAll: useModalStack().closeAll })
   return (
     <>
       <h1>Items</h1>
@@ -56,6 +59,15 @@ function Items() {
       >
         Refused
       </ModalLink>
+      <ModalLink href="/items/task" onClose={say('opener')} onAfterLeave={say('left')}>
+        Task
+      </ModalLink>
+      <ModalLink href="#local" onAfterLeave={say('left')}>
+        Local
+      </ModalLink>
+      <Modal name="local" aria-label="Local">
+        <button onClick={say('act local')}>Act</button>
+      </Modal>
       <ModalRoot />
     </>
   )
@@ -145,6 +157,54 @@ function Note() {
   )
 }
 
+/** In a popover's place: rendered elsewhere, and put in the modal by a portal. */
+function Portalled() {
+  const container = useModalContainer()
+  return (
+    container && createPortal(<button onClick={say('act portal')}>Portalled</button>, container)
+  )
+}
+
+/** Like the forms of an app: it refuses a second submit only while the first is on its way. */
+function Task() {
+  const { close, index } = useModal()!
+  Object.assign(window, { closeTask: close })
+  const form = useForm({ name: 'Grace', to: '/items' })
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    if (!form.processing) form.put('/items', { onSuccess: () => close({ force: true }) })
+  }
+  return (
+    <Modal
+      aria-label="Task"
+      onBeforeClose={() => {
+        log.push('before')
+        return !isGuarded
+      }}
+      onClose={say('closed')}
+    >
+      <form onSubmit={submit}>
+        <input
+          aria-label="Name"
+          value={form.data.name}
+          onChange={(event) => form.setData('name', event.target.value)}
+        />
+        <button>Save</button>
+      </form>
+      <button onClick={say(`act ${index}`)}>Act</button>
+      <button onClick={close}>Cancel</button>
+      <ModalLink href="/items/task">Another</ModalLink>
+      <Portalled />
+      <button onClick={() => document.querySelector<HTMLDialogElement>('#ask')!.showModal()}>
+        Ask
+      </button>
+      <dialog id="ask">
+        <button onClick={say('act asked')}>Sure</button>
+      </dialog>
+    </Modal>
+  )
+}
+
 const pages: Record<string, ComponentType<any>> = {
   items: Items,
   other: () => (
@@ -155,6 +215,7 @@ const pages: Record<string, ComponentType<any>> = {
   ),
   edit: Edit,
   note: Note,
+  task: Task,
   record: RecordForm,
 }
 

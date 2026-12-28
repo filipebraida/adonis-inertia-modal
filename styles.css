@@ -109,7 +109,7 @@
 
 /*
  * Enter/leave transitions. The leave is driven by a `data-leaving` attribute
- * the client sets before removing the modal; the client reads the panel's
+ * the client sets before removing the modal; the client then reads the panel's
  * transition-duration to know how long to wait. Enter uses @starting-style
  * (progressive — ignored where unsupported). Respects reduced-motion.
  */

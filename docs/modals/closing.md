@@ -199,7 +199,8 @@ still counts as changed.
 
 1. `onBeforeClose` of `<Modal>`, unless forced.
 2. `onClose` of `<Modal>`, then that of the link or call that opened it.
-3. The closing transition, then `onAfterLeave` of the opener.
+3. The closing transition, during which the modal takes no click and no key, then
+   `onAfterLeave` of the opener.
 
 Each runs once. An error in `onClose` or `onAfterLeave` does not keep the modal on
 the screen.

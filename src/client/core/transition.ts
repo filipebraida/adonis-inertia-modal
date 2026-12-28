@@ -37,11 +37,11 @@ export function leaveDurationMs(el: Element, ...extra: (Element | null | undefin
   for (const node of [el, ...extra]) {
     if (!node) continue
     const s = window.getComputedStyle(node)
-    max = Math.max(
-      max,
-      maxPair(s.transitionDuration || '0s', s.transitionDelay || '0s'),
-      maxPair(s.animationDuration || '0s', s.animationDelay || '0s')
-    )
+    // With `none` a duration may still be set, by another rule, and nothing moves.
+    if (s.transitionProperty !== 'none')
+      max = Math.max(max, maxPair(s.transitionDuration || '0s', s.transitionDelay || '0s'))
+    if (s.animationName !== 'none')
+      max = Math.max(max, maxPair(s.animationDuration || '0s', s.animationDelay || '0s'))
   }
   return max
 }

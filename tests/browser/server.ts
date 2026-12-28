@@ -147,6 +147,8 @@ export async function startServer(adapter: string) {
         const cookie = isValid ? {} : { 'set-cookie': 'refused=1; Path=/' }
         return redirect(new URL(header('referer')!).pathname, cookie)
       }
+      case 'GET /items/task':
+        return send(address, 'items', { component: 'task', props: {} })
       case 'GET /items/note':
         return send(address, 'items', { component: 'note', props: {} })
       case 'POST /drafts':
