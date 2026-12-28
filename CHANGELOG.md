@@ -3,6 +3,16 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- **Closing:** a modal that closed takes no click and no key while its transition ends. When
+  the server answered fast, a second click or Enter sent the form again, and one right
+  after Cancel or Esc still sent it. This covers what is open inside it, a popover or a
+  `<dialog>` of your own. The focus now leaves the content when the transition starts, not
+  when it ends, so a `blur` handler there runs that much sooner.
+
 ## 1.2.0 — 2026-12-27
 
 Three fixes to stacked modals, link clicks and clicks outside, and documentation that a

@@ -126,6 +126,9 @@ function ModalShell({
       <div
         ref={setPanelNode}
         className={view.panelClass}
+        // Closed, it is still seen while it leaves, but takes no click and no key. Not
+        // on the <dialog>, which goes on keeping clicks from what is behind.
+        inert={!modal.isOpen}
         onClick={(event) => event.stopPropagation()}
       >
         <ModalContainerContext.Provider value={panelEl}>

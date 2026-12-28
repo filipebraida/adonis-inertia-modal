@@ -56,6 +56,14 @@ export function leaveDialog(
     return () => {}
   }
   dialog?.setAttribute('data-leaving', '')
+  // A <dialog> of the app, open in the panel, does not become inert along with it.
+  // Those of other modals have their own closing.
+  const inner = panel?.querySelectorAll<HTMLElement>('dialog:not([data-modal-id])') ?? []
+  for (const element of inner) element.inert = true
+  // The panel is inert by now, but the browser only takes the focus out of it before
+  // the next frame: until then an Enter would still submit the form it is in.
+  const focused = document.activeElement
+  if (panel?.contains(focused)) (focused as HTMLElement).blur()
   const timer = setTimeout(finish, ms + 20)
   return () => clearTimeout(timer)
 }

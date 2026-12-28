@@ -166,6 +166,9 @@ export const Modal = defineComponent({
             {
               ref: panel,
               class: view.panelClass,
+              // Closed, it is still seen while it leaves, but takes no click and no key. Not
+              // on the <dialog>, which goes on keeping clicks from what is behind.
+              inert: !m.isOpen,
               onClick: (event: MouseEvent) => event.stopPropagation(),
             },
             [
