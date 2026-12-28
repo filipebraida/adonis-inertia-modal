@@ -3,7 +3,11 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 1.2.1 — 2026-12-28
+
+Fixes to a modal while it closes. No option or export changed. A close can still be
+refused or forced, a deep link whose close failed can still be used, and there is still no
+motion for those who ask for less.
 
 ### Fixed
 
@@ -11,13 +15,16 @@ This project adheres to [Semantic Versioning](https://semver.org).
   the server answered fast, a second click or Enter sent the form again, and one right
   after Cancel or Esc still sent it. This covers what is open inside it, a popover or a
   `<dialog>` of your own. The focus now leaves the content when the transition starts, not
-  when it ends, so a `blur` handler there runs that much sooner.
+  when it ends, so a `blur` handler there runs that much sooner. This is about the
+  interface only: an operation that must not run twice still has to be guarded on the
+  server.
 - **Local modals:** one opened again while it was still leaving is shown. It closed by
   itself before, or, in Vue, stayed in the stack if it was closed too in that time.
 - **Motion:** a duration set for the way out only, under `[data-leaving]`, is respected. The
   modal waited for the one of the way in, so a shorter way out left the page blocked after
-  the panel was gone, and a longer one was cut. A duration of yours no longer makes a modal
-  wait, already unseen, for those who ask for less motion.
+  the panel was gone, and a longer one was cut. With no transition or animation to play,
+  the modal does not wait, even if a duration is set. Before, one of yours kept it, already
+  unseen, for those who ask for less motion.
 
 ## 1.2.0 — 2026-12-27
 
