@@ -183,15 +183,15 @@ the modal. Closing it another way takes that entry out.
 
 Leave it off for a form that must not be lost:
 
-- However the modal closes, the browser goes back one entry, and Inertia restores the
-  page behind. What was typed in it is lost, unless you
+- When the modal closes, the browser goes back one entry, and Inertia restores the page
+  behind. What was typed in that page is lost, unless you
   [remember it](https://inertiajs.com/remembering-state).
+- If the page behind was updated in the meantime, by a saved form, polling or infinite
+  scroll, closing the modal another way does not go back, because that would undo the
+  update. The entry stays, and Back has to be pressed once more.
 - When [`onBeforeClose`](./closing.md#keep-it-open) is asked, Back has already
   happened. A refusal keeps the modal open, but not its history entry, nor always
   what was typed in it.
-- If the page behind was updated in the meantime, by a saved form or by polling, closing
-  the modal another way leaves the entry there, because going back would undo the update.
-  Back then has to be pressed once more.
 - Forward does not open the modal again.
 
 ## Open as a page instead
