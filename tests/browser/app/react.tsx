@@ -1,4 +1,4 @@
-import { createInertiaApp, Form, router, useForm, usePage } from '@inertiajs/react'
+import { createInertiaApp, Form, InfiniteScroll, router, useForm, usePage } from '@inertiajs/react'
 import { useEffect, useRef, useState, type ComponentType, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -251,6 +251,21 @@ function Login() {
   )
 }
 
+function Feed({ rows }: { rows: string[] }) {
+  return (
+    <>
+      <h1>Feed</h1>
+      <InfiniteScroll data="rows">
+        {rows.map((row) => (
+          <p key={row}>{row}</p>
+        ))}
+      </InfiniteScroll>
+      <ModalLink href="/items/edit">Edit</ModalLink>
+      <ModalRoot />
+    </>
+  )
+}
+
 const pages: Record<string, ComponentType<any>> = {
   items: Items,
   other: () => (
@@ -260,6 +275,7 @@ const pages: Record<string, ComponentType<any>> = {
     </>
   ),
   login: Login,
+  feed: Feed,
   edit: Edit,
   note: Note,
   message: Message,

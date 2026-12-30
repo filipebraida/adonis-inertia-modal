@@ -26,6 +26,11 @@ This project adheres to [Semantic Versioning](https://semver.org).
 - **Back after an update:** Back closes a modal opened with `history` also after the page
   behind was updated, by polling, a deferred prop or a saved form. It went back an entry and
   left the modal open. Closing the modal another way still does not undo a saved form.
+- **Address changed in the browser:** a modal stays open when `<InfiniteScroll>` writes the
+  page in view in the address. It closed by itself before, and what was typed in it was lost.
+  It also stays open when your own `router.replace({ url })` or `router.push({ url })` changes
+  only the parameters; `preserveState: true` keeps what was typed. A visit to the server with
+  other parameters still closes the modal.
 
 ## 1.2.2 — 2026-12-28
 

@@ -1,4 +1,4 @@
-import { createInertiaApp, Form, router, useForm, usePage } from '@inertiajs/vue3'
+import { createInertiaApp, Form, InfiniteScroll, router, useForm, usePage } from '@inertiajs/vue3'
 import { createApp, defineComponent, h, onMounted, ref, Teleport, type Component } from 'vue'
 
 import {
@@ -249,10 +249,21 @@ const Login = defineComponent(() => {
   ]
 })
 
+const Feed = defineComponent({
+  props: { rows: { type: Array<string>, required: true } },
+  setup: (props) => () => [
+    h('h1', 'Feed'),
+    h(InfiniteScroll, { data: 'rows' }, () => props.rows.map((row) => h('p', { key: row }, row))),
+    h(ModalLink, { href: '/items/edit' }, () => 'Edit'),
+    h(ModalRoot),
+  ],
+})
+
 const pages: Record<string, Component> = {
   items: Items,
   other: defineComponent(() => () => [h('h1', 'Other'), h(ModalRoot)]),
   login: Login,
+  feed: Feed,
   edit: Edit,
   note: Note,
   message: Message,

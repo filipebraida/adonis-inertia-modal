@@ -87,6 +87,7 @@ export async function startServer(adapter: string) {
         saved,
         errors: refused ? { name: 'Too short' } : {},
         notice,
+        rows: ['Row'],
       }
       if (modal) {
         props.modal = {
@@ -97,7 +98,11 @@ export async function startServer(adapter: string) {
         }
       }
       const flash = notice ? { notice } : {}
-      const page = { component, props, url: pageUrl, version: VERSION, flash }
+      // For <InfiniteScroll>: the rows are the second page, and the only one there is.
+      const scrollProps = {
+        rows: { pageName: 'page', previousPage: null, nextPage: null, currentPage: 2 },
+      }
+      const page = { component, props, url: pageUrl, version: VERSION, flash, scrollProps }
       response.setHeader('set-cookie', [
         `XSRF-TOKEN=${jar['XSRF-TOKEN'] ?? randomUUID()}; Path=/`,
         'refused=; Max-Age=0; Path=/',
@@ -132,6 +137,15 @@ export async function startServer(adapter: string) {
         return send(address, 'items', {
           component: 'edit',
           props: { name: header('x-draft') ?? 'Ada' },
+        })
+      case 'GET /feed':
+        return send(address, 'feed')
+      case 'GET /feed/edit':
+        return send(address, 'feed', {
+          component: 'edit',
+          props: { name: 'Ada' },
+          baseUrl: '/feed',
+          redirectUrl: '/feed?page=2',
         })
       case 'GET /items/1/edit':
       case 'GET /items/2/edit': {

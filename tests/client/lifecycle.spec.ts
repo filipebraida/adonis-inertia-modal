@@ -438,6 +438,31 @@ test.group('core | PageSync', () => {
     assert.equal(stack.length, 0)
   })
 
+  test('an address rewritten in the browser is not another page', ({ assert }) => {
+    const { stack, pages } = syncing()
+    const props = { modal: pageModal }
+    pages.sync({ url: '/users/1/edit', props })
+    const { signal } = pages
+
+    pages.sync({ url: '/users/1/edit?page=2', props })
+    pages.sync({ url: '?page=3', props }) // as the app gave it to `router.replace()`
+    pages.sync({ url: '/users/1/edit?page=3', props: { ...props, at: 1 } }) // a poll
+    assert.isTrue(stack.get('p1')?.isOpen)
+    assert.isFalse(signal.aborted)
+
+    pages.sync({ url: '/users/1/edit?page=1', props: { ...props, at: 2 } }) // a visit
+    assert.equal(stack.length, 0)
+    assert.isTrue(signal.aborted)
+  })
+
+  test('the same props at another path are another page', ({ assert }) => {
+    const { stack, pages } = syncing()
+    const props = { modal: pageModal }
+    pages.sync({ url: '/users/1/edit', props })
+    pages.sync({ url: '/users', props })
+    assert.equal(stack.length, 0)
+  })
+
   test('a deep link leaves to its redirect url', ({ assert }) => {
     const { stack, pages, visited } = syncing()
     const modal = { ...pageModal, redirectUrl: '/users?page=2' }

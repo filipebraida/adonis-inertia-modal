@@ -79,16 +79,19 @@ export class PageSync {
 
   sync(page: SyncedPage): void {
     const previous = this.#current
-    // <ModalRoot> remounting with its layout, not another page.
-    if (previous && previous.url === page.url && previous.props === page.props) {
+    // `router.replace({ url: '?page=2' })` leaves the address of the page like that.
+    const { href, pathname } = new URL(page.url, previous?.url ?? 'http://internal')
+    this.#current = { url: href, props: page.props }
+    // Not another page: <ModalRoot> remounted with its layout, or only the address was
+    // rewritten in the browser, as <InfiniteScroll> does with the page in view.
+    if (previous?.props === page.props && new URL(previous.url).pathname === pathname) {
       return
     }
-    this.#current = { url: page.url, props: page.props }
 
     const modalOf = (from?: SyncedPage) => from?.props?.modal as ModalResponsePayload | undefined
     const modal = modalOf(page)
     const refused = Object.keys(page.props?.errors ?? {}).length > 0
-    const left = previous !== undefined && hasLeftPage(previous.url, page.url, refused)
+    const left = previous !== undefined && hasLeftPage(previous.url, href, refused)
 
     // A real navigation closes what was open, e.g. a form that redirects elsewhere.
     if (left) {

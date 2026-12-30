@@ -382,6 +382,22 @@ for (const engine of engines) {
         assert.equal(await address(page), '/items?page=2')
       })
 
+      test('deep link: <InfiniteScroll> writing its page in the address keeps the modal', async ({
+        assert,
+      }) => {
+        await visit('/feed/edit')
+        await count(page, 1)
+        await name(page).fill('Grace')
+        await page.waitForURL('**/feed/edit?page=2')
+        await settle(page)
+        await count(page, 1)
+        assert.equal(await name(page).inputValue(), 'Grace')
+
+        await button(page, 'Cancel').click()
+        await count(page, 0)
+        assert.equal(await address(page), '/feed?page=2')
+      })
+
       for (const failure of ['offline', '403', '404', '500', 'cancelled']) {
         test(`deep link: a close that ends in ${failure} loses nothing`, async ({ assert }) => {
           await visit('/items/edit')
