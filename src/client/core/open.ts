@@ -6,7 +6,12 @@
  * injected (Inertia's own in the app, a fake in tests).
  */
 
-import { buildModalRequest, parseModalPayload, type BuildModalRequestParams } from './request.ts'
+import {
+  buildModalRequest,
+  parseModalPayload,
+  parsePage,
+  type BuildModalRequestParams,
+} from './request.ts'
 import type { HttpMethod, ModalResponsePayload } from './types.ts'
 
 export interface HttpResponseLike {
@@ -33,6 +38,12 @@ export interface HttpClientLike {
   }): Promise<HttpResponseLike>
 }
 
+/** The part of an Inertia page that is read here. */
+interface ReceivedPage {
+  component: string
+  url: string
+}
+
 /**
  * Thrown when the modal request resolved to a navigation rather than a modal:
  * an Inertia version mismatch (409 + `X-Inertia-Location`, `hard` = full reload)
@@ -42,11 +53,38 @@ export interface HttpClientLike {
 export class ModalLocationError extends Error {
   constructor(
     public readonly location: string,
-    public readonly hard: boolean
+    public readonly hard: boolean,
+    /** The page the redirect ended in, when it came whole. */
+    private readonly page?: ReceivedPage
   ) {
     super(`adonis-inertia-modal: modal request resolved to a navigation → ${location}`)
     this.name = 'ModalLocationError'
   }
+
+  /**
+   * For the `onBeforeUpdate` of the visit to `location`: puts back the page that already
+   * came, because the flash messages were in it and the visit gets one without them. It
+   * writes on the page Inertia is about to show; if Inertia stopped taking that, this
+   * would be an ordinary visit again.
+   */
+  restorePage = (next: ReceivedPage): void => {
+    if (next.url === this.page?.url && next.component === this.page.component) {
+      Object.assign(next, this.page)
+    }
+  }
+}
+
+/**
+ * The page a redirect ended in. Not when it is of the component on screen, which the
+ * server answers in part, nor of other assets.
+ */
+function receivedPage(data: unknown, params: BuildModalRequestParams): ReceivedPage | undefined {
+  const page = parsePage(data)
+  const isWhole =
+    typeof page?.component === 'string' &&
+    page.component !== params.currentComponent &&
+    page.version === params.version
+  return isWhole ? (page as ReceivedPage) : undefined
 }
 
 /**
@@ -91,7 +129,7 @@ export async function requestModal(
 
   // A followed redirect (e.g. an expired session bounced to /login) → visit there.
   if (response.redirected && response.url) {
-    throw new ModalLocationError(response.url, false)
+    throw new ModalLocationError(response.url, false, receivedPage(response.data, params))
   }
 
   throw new Error(

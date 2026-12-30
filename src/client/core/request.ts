@@ -78,22 +78,21 @@ export function buildModalRequest(params: BuildModalRequestParams): ModalRequest
   }
 }
 
-/**
- * Extract the modal payload from an Inertia page response (`props.modal`).
- * Accepts either an already-parsed page object or its JSON string.
- */
-export function parseModalPayload(responseData: unknown): ModalResponsePayload | null {
-  let page = responseData
-  if (typeof page === 'string') {
-    try {
-      page = JSON.parse(page)
-    } catch {
-      return null
-    }
+/** The Inertia page in a response: an already-parsed object or its JSON string. */
+export function parsePage(responseData: unknown): Record<string, any> | null {
+  if (typeof responseData !== 'string') {
+    return responseData as Record<string, any> | null
   }
+  try {
+    return JSON.parse(responseData)
+  } catch {
+    return null
+  }
+}
 
-  const props = (page as { props?: Record<string, unknown> })?.props
-  const modal = props?.modal as ModalResponsePayload | undefined
+/** Extract the modal payload from an Inertia page response (`props.modal`). */
+export function parseModalPayload(responseData: unknown): ModalResponsePayload | null {
+  const modal = parsePage(responseData)?.props?.modal as ModalResponsePayload | undefined
 
   if (!modal || typeof modal.component !== 'string') {
     return null

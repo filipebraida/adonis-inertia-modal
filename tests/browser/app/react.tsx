@@ -29,6 +29,7 @@ function Items() {
     <>
       <h1>Items</h1>
       <p id="saved">{page.props.saved}</p>
+      <input aria-label="Search" />
       <ModalLink href="/items/edit" onClose={say('opener')} onAfterLeave={say('left')}>
         Edit
       </ModalLink>
@@ -66,6 +67,8 @@ function Items() {
       <ModalLink href="/items/message" config={{ slideover: true }}>
         Message aside
       </ModalLink>
+      <ModalLink href="/items/private">Private</ModalLink>
+      <ModalLink href="/items/private?to=/items?page=2">Private filter</ModalLink>
       <ModalLink href="#local" onAfterLeave={say('left')}>
         Local
       </ModalLink>
@@ -237,6 +240,17 @@ function Message() {
   )
 }
 
+function Login() {
+  const page = usePage<{ notice?: string }>()
+  return (
+    <>
+      <h1>Login</h1>
+      <p id="notice">{`${page.props.notice}, ${page.flash.notice}`}</p>
+      <ModalRoot />
+    </>
+  )
+}
+
 const pages: Record<string, ComponentType<any>> = {
   items: Items,
   other: () => (
@@ -245,6 +259,7 @@ const pages: Record<string, ComponentType<any>> = {
       <ModalRoot />
     </>
   ),
+  login: Login,
   edit: Edit,
   note: Note,
   message: Message,

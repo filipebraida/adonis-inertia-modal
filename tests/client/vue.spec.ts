@@ -1117,7 +1117,12 @@ test.group('vue | error handling', (group) => {
   test('a followed redirect (e.g. auth) navigates instead of logging', async ({ assert }) => {
     let navigatedTo: string | null = null
     const redirectClient: HttpClientLike = {
-      request: () => Promise.resolve({ data: { props: {} }, redirected: true, url: '/login' }),
+      request: () =>
+        Promise.resolve({
+          data: { component: 'login', version: '1', url: '/login', props: {} },
+          redirected: true,
+          url: '/login',
+        }),
     }
     const original = console.error
     const logs: string[] = []

@@ -29,6 +29,7 @@ const Items = defineComponent(() => {
   return () => [
     h('h1', 'Items'),
     h('p', { id: 'saved' }, String(page.props.saved)),
+    h('input', { 'aria-label': 'Search' }),
     h(
       ModalLink,
       { href: '/items/edit', onClose: say('opener'), onAfterLeave: say('left') },
@@ -60,6 +61,8 @@ const Items = defineComponent(() => {
     ),
     h(ModalLink, { href: '/items/message' }, () => 'Message'),
     h(ModalLink, { href: '/items/message', config: { slideover: true } }, () => 'Message aside'),
+    h(ModalLink, { href: '/items/private' }, () => 'Private'),
+    h(ModalLink, { href: '/items/private?to=/items?page=2' }, () => 'Private filter'),
     h(ModalLink, { href: '#local', onAfterLeave: say('left') }, () => 'Local'),
     h(Modal, { 'name': 'local', 'aria-label': 'Local' }, () => button('Act', say('act local'))),
     h(ModalRoot),
@@ -237,9 +240,19 @@ const Message = defineComponent(
     )
 )
 
+const Login = defineComponent(() => {
+  const page = usePage<{ notice?: string }>()
+  return () => [
+    h('h1', 'Login'),
+    h('p', { id: 'notice' }, `${page.props.notice}, ${page.flash.notice}`),
+    h(ModalRoot),
+  ]
+})
+
 const pages: Record<string, Component> = {
   items: Items,
   other: defineComponent(() => () => [h('h1', 'Other'), h(ModalRoot)]),
+  login: Login,
   edit: Edit,
   note: Note,
   message: Message,

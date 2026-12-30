@@ -79,4 +79,31 @@ test.group('core | requestModal', () => {
       assert.isFalse((error as ModalLocationError).hard)
     }
   })
+
+  test('the page a redirect brought is put back in the visit to it: {0}')
+    .with([
+      ['the same page', {}, {}, true],
+      ['another page the second time', {}, { component: 'maintenance' }, false],
+      ['another address the second time', {}, { url: '/login?step=2' }, false],
+      // The server answers in part what is of the component on screen.
+      ['the component on screen', { component: 'home' }, { component: 'home' }, false],
+      ['other assets', { version: '2' }, {}, false],
+    ] as const)
+    .run(async ({ assert }, [, first, second, isRestored]) => {
+      const login = { component: 'login', version: '1', url: '/login' }
+      const received = { ...login, props: { notice: 'Expired' }, flash: { notice: 'Expired' } }
+      const client = fakeClientResponse({
+        data: JSON.stringify({ ...received, ...first }),
+        redirected: true,
+        url: '/login',
+      })
+      const params = { href: '/x', currentComponent: 'home', version: '1' }
+      const error = await requestModal(client, params).catch((reason) => reason)
+      assert.instanceOf(error, ModalLocationError)
+
+      const visited = { ...login, props: {}, flash: {}, ...second }
+      const next = { ...visited }
+      error.restorePage(next)
+      assert.deepEqual(next, isRestored ? received : visited)
+    })
 })

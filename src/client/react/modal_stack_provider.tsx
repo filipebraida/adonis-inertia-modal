@@ -262,8 +262,10 @@ export function ModalStackProvider({
         if (error instanceof ModalLocationError) {
           if (error.hard && typeof window !== 'undefined') {
             window.location.href = error.location
+          } else if (navigate) {
+            navigate(error.location)
           } else {
-            doNavigate(error.location)
+            inertiaRouter.visit(error.location, { onBeforeUpdate: error.restorePage })
           }
           throw error
         }
@@ -280,7 +282,7 @@ export function ModalStackProvider({
         throw error
       }
     },
-    [client, resolve, stackInstance, modalHistory, pages, doNavigate]
+    [client, resolve, stackInstance, modalHistory, pages, navigate]
   )
 
   const reload = useCallback(

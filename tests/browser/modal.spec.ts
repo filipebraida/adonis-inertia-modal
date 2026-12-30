@@ -292,6 +292,41 @@ for (const engine of engines) {
         assert.equal(await name(page).inputValue(), 'Draft')
       })
 
+      test('a redirect to another page can be refused, and keeps its message', async ({
+        assert,
+      }) => {
+        await visit('/items')
+        await page.getByLabel('Search').fill('Typed')
+        const asked: string[] = []
+        page.on('dialog', async (dialog) => {
+          asked.push(dialog.message())
+          await (asked.length === 1 ? dialog.dismiss() : dialog.accept())
+        })
+        await page.evaluate(() => {
+          ;(window as any).router.on('before', () => confirm('Leave?'))
+        })
+
+        await link(page, 'Private').click()
+        await settle(page)
+        assert.deepEqual(asked, ['Leave?'])
+        assert.equal(await address(page), '/items')
+        assert.equal(await page.getByLabel('Search').inputValue(), 'Typed')
+
+        await link(page, 'Private').click()
+        await page.locator('#notice').waitFor()
+        assert.equal(await address(page), '/login')
+        assert.equal(await page.locator('#notice').textContent(), 'Expired, Expired')
+        assert.lengthOf(asked, 2)
+      })
+
+      test('a redirect to the page on screen, answered in part, is visited', async ({ assert }) => {
+        await visit('/items')
+        await link(page, 'Private filter').click()
+        await page.waitForURL('**/items?page=2')
+        await settle(page)
+        assert.deepEqual(await log(page), ['visit /items'])
+      })
+
       test('a modal answered after its page was left does not open', async ({ assert }) => {
         await visit('/items')
         await page.route('**/items/edit', async (route) => {

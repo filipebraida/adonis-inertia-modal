@@ -20,6 +20,9 @@ This project adheres to [Semantic Versioning](https://semver.org).
   `onError`, not `onSuccess`, and leaves nothing open. For a modal that came with the page,
   the failure goes to the console and the page behind stays. `loading` and `onSuccess` now
   wait for the component.
+- **Redirect to another page:** when the opening of a modal is redirected, as by an expired
+  session to the login, the flash message of that answer is shown. It was lost before. With
+  your own `navigate`, or when the page has the component already on screen, it still is.
 
 ## 1.2.2 — 2026-12-28
 

@@ -82,9 +82,11 @@ export async function startServer(adapter: string) {
 
     const send = (pageUrl: string, component: string, modal?: Record<string, unknown>) => {
       const refused = jar.refused === '1'
+      const notice = jar.notice
       const props: Record<string, unknown> = {
         saved,
         errors: refused ? { name: 'Too short' } : {},
+        notice,
       }
       if (modal) {
         props.modal = {
@@ -94,10 +96,12 @@ export async function startServer(adapter: string) {
           ...modal,
         }
       }
-      const page = { component, props, url: pageUrl, version: VERSION }
+      const flash = notice ? { notice } : {}
+      const page = { component, props, url: pageUrl, version: VERSION, flash }
       response.setHeader('set-cookie', [
         `XSRF-TOKEN=${jar['XSRF-TOKEN'] ?? randomUUID()}; Path=/`,
         'refused=; Max-Age=0; Path=/',
+        'notice=; Max-Age=0; Path=/',
       ])
       if (header('x-inertia')) {
         response.writeHead(200, {
@@ -155,6 +159,13 @@ export async function startServer(adapter: string) {
         return send(address, 'items', { component: 'note', props: {} })
       case 'POST /drafts':
         return send('/items', 'items', { component: 'edit', props: { name: input.name } })
+      // What an expired session does: a message for the next page only, and a redirect to it.
+      case 'GET /items/private':
+        return redirect(url.searchParams.get('to') ?? '/login', {
+          'set-cookie': 'notice=Expired; Path=/',
+        })
+      case 'GET /login':
+        return send(address, 'login')
       case 'GET /items/refused':
         response.writeHead(403).end('Not allowed')
         return

@@ -169,8 +169,10 @@ export function createModalContext(options: ModalPluginOptions = {}): ModalConte
       if (error instanceof ModalLocationError) {
         if (error.hard && typeof window !== 'undefined') {
           window.location.href = error.location
+        } else if (options.navigate) {
+          options.navigate(error.location)
         } else {
-          navigate(error.location)
+          inertiaRouter.visit(error.location, { onBeforeUpdate: error.restorePage })
         }
         throw error
       }
