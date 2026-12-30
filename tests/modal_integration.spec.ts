@@ -38,6 +38,7 @@ class AuthorTransformer extends BaseTransformer<{
 test.group('ModalResponse | integration', (group) => {
   let app: Awaited<ReturnType<typeof setupApp>>['app']
   let backdropDispatches = 0
+  let reportsQs: { qs: Record<string, any>; input: unknown } | undefined
 
   group.setup(async () => {
     ;({ app } = await setupApp())
@@ -54,6 +55,8 @@ test.group('ModalResponse | integration', (group) => {
       .as('counter.index')
     router
       .get('/reports', async (ctx: any) => {
+        reportsQs = { qs: ctx.request.qs(), input: ctx.request.input('page') }
+        if (ctx.request.input('fail')) throw new Error('backdrop failed')
         return ctx.inertia.render('reports/index', {
           title: 'Reports',
           stats: ctx.inertia.defer(() => ({ visits: 5 })),
@@ -339,5 +342,49 @@ test.group('ModalResponse | integration', (group) => {
     assert.equal(page.props.title, 'Reports')
     assert.notProperty(page.props, 'stats')
     assert.equal(page.props.modal.component, 'reports/show')
+  })
+
+  test('gives the backdrop its own query, parsed as AdonisJS does', async ({ assert }) => {
+    for (const backdrop of [
+      { route: 'reports.index', qs: { page: 2, roles: ['a', 'b'], filter: { status: 'open' } } },
+      { url: '/reports?page=2&roles[]=a&roles[]=b&filter[status]=open' },
+    ]) {
+      const { ctx, inertia } = await modalContext(
+        { [InertiaHeaders.Inertia]: 'true' },
+        '/reports/1?tab=a'
+      )
+
+      const page: any = await inertia.modal('reports/show', {}, backdrop)
+
+      assert.deepEqual(reportsQs, {
+        qs: { page: '2', roles: ['a', 'b'], filter: { status: 'open' }, tab: 'a' },
+        input: '2',
+      })
+      assert.equal(page.url, '/reports/1?tab=a')
+      assert.deepEqual(ctx.request.qs(), { tab: 'a' })
+      assert.deepEqual(ctx.request.all(), { tab: 'a' })
+    }
+  })
+
+  test('lets the query of the request win over the one of the backdrop', async ({ assert }) => {
+    const { inertia } = await modalContext(
+      reloadOfBackdrop({ [InertiaHeaders.PartialOnly]: 'rows' }),
+      '/reports/1?page=3'
+    )
+
+    const page: any = await inertia.modal('reports/show', {}, { url: '/reports?page=2' })
+
+    assert.deepEqual(page.props.rows, { data: ['row of page 3'] })
+  })
+
+  test('restores the query of the request when the backdrop fails', async ({ assert }) => {
+    const { ctx, inertia } = await modalContext({}, '/reports/1?tab=a')
+
+    await assert.rejects(
+      async () => await inertia.modal('reports/show', {}, { url: '/reports?fail=1' }),
+      'backdrop failed'
+    )
+
+    assert.deepEqual(ctx.request.qs(), { tab: 'a' })
   })
 })

@@ -48,6 +48,7 @@ export interface InertiaLike {
  */
 export interface RouterLike {
   usingDomains: boolean
+  qs: { parse(value: string): Record<string, any> }
   makeUrl(name: string, params?: any[] | Record<string, any>, options?: Record<string, any>): string
   match(uri: string, method: string, shouldDecodeParam: boolean, hostname?: string | null): any
 }
@@ -199,26 +200,30 @@ export class ModalResponse {
     }
 
     /**
-     * Point the context at the base route so its handler resolves params and
-     * route-model bindings against the backdrop, while `ctx.request.url()`
+     * Point the context at the base route so its handler resolves params, query
+     * and route-model bindings against the backdrop, while `ctx.request.url()`
      * (used for the page URL) still reflects the modal URL — keeping the
-     * browser on the deep-linkable modal address.
+     * browser on the deep-linkable modal address. The query of the request wins:
+     * a reload of the backdrop, e.g. for its next page, sends its own there.
      */
     const previous = {
       params: ctx.params,
       subdomains: ctx.subdomains,
       route: ctx.route,
       routeKey: ctx.routeKey,
+      qs: ctx.request.qs(),
     }
+    const { search } = new URL(baseUrl, 'http://internal')
     ctx.params = matched.params
     ctx.subdomains = matched.subdomains
     ctx.route = matched.route
     ctx.routeKey = matched.routeKey
+    ctx.request.updateQs({ ...router.qs.parse(search.slice(1)), ...previous.qs })
 
     /**
-     * Restore the original routing state once the backdrop handler has produced
-     * its response, so anything that runs after (exception handling, logging,
-     * post-handler middleware) still sees the modal route the request hit.
+     * Restore the original routing state and query once the backdrop handler has
+     * produced its response, so anything that runs after (exception handling,
+     * logging, post-handler middleware) still sees the modal route the request hit.
      */
     try {
       const handler = matched.route.handler
@@ -231,6 +236,7 @@ export class ModalResponse {
       ctx.subdomains = previous.subdomains
       ctx.route = previous.route
       ctx.routeKey = previous.routeKey
+      ctx.request.updateQs(previous.qs)
     }
   }
 

@@ -14,6 +14,8 @@ This project adheres to [Semantic Versioning](https://semver.org).
   `except` or with more than `modal` in `only`, shows the page behind that the modal
   declares, as an ordinary visit does. When the visit asked for `modal` alone, a later poll
   of the page it came from does the same. `<ModalLink>` does not change.
+- **Query of the page behind:** the one given in `qs` or `url` reaches the handler of that
+  page. For a parameter that is also in the request, the value of the request is used.
 
 ## 1.2.2 — 2026-12-28
 
