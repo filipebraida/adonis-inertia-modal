@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 1.2.3 — 2026-12-30
 
 ### Fixed
 
