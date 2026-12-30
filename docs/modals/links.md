@@ -189,6 +189,9 @@ Leave it off for a form that must not be lost:
 - When [`onBeforeClose`](./closing.md#keep-it-open) is asked, Back has already
   happened. A refusal keeps the modal open, but not its history entry, nor always
   what was typed in it.
+- If the page behind was updated in the meantime, by a saved form or by polling, closing
+  the modal another way leaves the entry there, because going back would undo the update.
+  Back then has to be pressed once more.
 - Forward does not open the modal again.
 
 ## Open as a page instead

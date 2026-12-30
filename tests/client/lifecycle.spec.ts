@@ -305,11 +305,23 @@ test.group('core | ModalHistory rollback', (group) => {
     assert.deepEqual(asked, ['b'])
     assert.isTrue(history.tracks('a'))
 
-    // What comes next is a page of its own, not the one Back brought.
+    // What comes next is a page of its own, not the one Back brought:
+    // Back closes the modal below all the same.
     window.removeEventListener('popstate', restorePage)
     await new Promise((resolve) => setTimeout(resolve))
     history.pageChanged({ left: false, refused: false })
+    await new Promise((resolve) => setTimeout(resolve))
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    assert.deepEqual(asked, ['b', 'a'])
     assert.isFalse(history.tracks('a'))
+  })
+
+  test('Back does not close a modal whose page was left', async ({ assert }) => {
+    const { history, asked } = tracking('a')
+    history.pageChanged({ left: true, refused: false })
+    await new Promise((resolve) => setTimeout(resolve))
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    assert.deepEqual(asked, [])
   })
 
   test('the page Back brings does not make the modal below lose its entry', async ({ assert }) => {

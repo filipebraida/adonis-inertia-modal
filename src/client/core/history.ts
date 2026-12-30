@@ -10,13 +10,19 @@
  * Scope: back-to-close only. Forward does not re-open a closed modal.
  */
 
+interface TrackedEntry {
+  id: string
+  /** The address it was pushed at; null once closing must not go back over it. */
+  href: string | null
+}
+
 export class ModalHistory {
-  #entries: { id: string; href: string }[] = []
+  #entries: TrackedEntry[] = []
   #rollback = 0
   #suppressNextPop = false
   #restoringPage = false
   /** What was tracked before the page that came in the current task. */
-  #beforePage: { id: string; href: string }[] | null = null
+  #beforePage: TrackedEntry[] | null = null
   #installed = false
   #closeModal: ((id: string) => void) | null = null
 
@@ -59,7 +65,7 @@ export class ModalHistory {
       return
     }
     this.#entries = this.#entries.filter((item) => item !== entry)
-    // Another address came in since: going back would undo that navigation.
+    // Another address or page came in since: going back would undo that.
     if (window.location.href !== entry.href) {
       return
     }
@@ -77,7 +83,8 @@ export class ModalHistory {
   /**
    * The Inertia page under the modals changed. Unless a refused form brought it,
    * the entries before it hold an older page: going back there on close would
-   * undo what was just saved, so they are no longer ours to roll back.
+   * undo what was just saved, so they are no longer ours to roll back. Back still
+   * closes their modals: by then the browser has gone back already.
    */
   pageChanged({ left, refused }: { left: boolean; refused: boolean }): void {
     // Inertia restoring the page of the entry Back (or a rollback) landed on.
@@ -90,8 +97,10 @@ export class ModalHistory {
     // there. That popstate then reaches us in this same task: see #onPopstate.
     this.#beforePage = left ? [] : this.#entries
     setTimeout(() => (this.#beforePage = null))
-    if (left || !refused) {
+    if (left) {
       this.#entries = []
+    } else if (!refused) {
+      this.#entries = this.#entries.map(({ id }) => ({ id, href: null }))
     }
   }
 

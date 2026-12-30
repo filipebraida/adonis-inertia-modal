@@ -23,6 +23,9 @@ This project adheres to [Semantic Versioning](https://semver.org).
 - **Redirect to another page:** when the opening of a modal is redirected, as by an expired
   session to the login, the flash message of that answer is shown. It was lost before. With
   your own `navigate`, or when the page has the component already on screen, it still is.
+- **Back after an update:** Back closes a modal opened with `history` also after the page
+  behind was updated, by polling, a deferred prop or a saved form. It went back an entry and
+  left the modal open. Closing the modal another way still does not undo a saved form.
 
 ## 1.2.2 — 2026-12-28
 

@@ -461,6 +461,21 @@ for (const engine of engines) {
         await page.waitForURL('**/other')
       })
 
+      test('history: Back closes the modal after the page behind was updated', async ({
+        assert,
+      }) => {
+        await visit('/other')
+        await open('Edit with history')
+        await page.evaluate(() => (window as any).router.reload({ only: ['saved'] }))
+        await page.waitForLoadState('networkidle')
+        await settle(page)
+        await page.goBack()
+        await count(page, 0)
+        assert.equal(await address(page), '/items')
+        await page.goBack()
+        await page.waitForURL('**/other')
+      })
+
       test('history: closing after an accepted form does not undo it', async ({ assert }) => {
         await open('Edit with history')
         const before = Number(await page.locator('#saved').textContent())
