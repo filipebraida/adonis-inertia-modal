@@ -2,7 +2,7 @@ import { test } from '@japa/runner'
 
 import { ModalHistory } from '../../src/client/core/history.ts'
 import { createInertiaClient } from '../../src/client/core/inertia_client.ts'
-import { ModalLocationError, requestModal } from '../../src/client/core/open.ts'
+import { ModalLocationError, requestModal, waitUnlessAborted } from '../../src/client/core/open.ts'
 import { hasLeftPage, PageSync } from '../../src/client/core/page_modal.ts'
 import { ModalStack } from '../../src/client/core/stack.ts'
 import type { LeaveHooks, ModalHandlers, PushOptions } from '../../src/client/core/types.ts'
@@ -638,5 +638,20 @@ test.group('core | opening through the Inertia client', () => {
     })
     const error = await caught(requestModal(client, params, controller.signal))
     assert.equal(error.name, 'AbortError')
+  })
+
+  test('waiting for a component leaves no listener on the page', async ({ assert }) => {
+    const { signal } = new AbortController()
+    const listeners = new Set<unknown>()
+    signal.addEventListener = (_: string, listener: unknown) => void listeners.add(listener)
+    signal.removeEventListener = (_: string, listener: unknown) => void listeners.delete(listener)
+
+    const loaded = waitUnlessAborted(Promise.resolve(), signal)
+    const failed = caught(waitUnlessAborted(Promise.reject(new Error('gone')), signal))
+    assert.equal(listeners.size, 2)
+    await loaded
+    const error = await failed
+    assert.equal(error.message, 'gone')
+    assert.equal(listeners.size, 0)
   })
 })

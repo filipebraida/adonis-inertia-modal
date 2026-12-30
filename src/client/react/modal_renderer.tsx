@@ -12,24 +12,27 @@ import { ModalIndexContext, useModalStack } from './context.ts'
  * to wrap its content in <Modal>.
  */
 export function ModalRenderer({ index }: { index: number }) {
-  const { stack, resolve } = useModalStack()
+  const { stack, resolve, remove } = useModalStack()
   const entry = stack[index]
   const [Component, setComponent] = useState<ComponentType | null>(null)
 
   useEffect(() => {
     let active = true
-    resolve(entry.component).then((resolved) => {
-      if (active) {
-        // Unwrap ES module namespaces (resolvers like resolvePageComponent
-        // return `{ default: Component }`).
-        const component = (resolved as { default?: ComponentType }).default ?? resolved
-        setComponent(() => component)
+    resolve(entry.component).then(
+      (component) => {
+        if (active) setComponent(() => component)
+      },
+      // Only a modal that came with the page: visit() has loaded the others.
+      (error) => {
+        if (!active) return
+        console.error('[adonis-inertia-modal] Failed to open modal:', error)
+        remove(entry.id)
       }
-    })
+    )
     return () => {
       active = false
     }
-  }, [entry.component, resolve])
+  }, [entry.id, entry.component, resolve, remove])
 
   if (!Component) {
     return null

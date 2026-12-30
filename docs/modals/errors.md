@@ -19,8 +19,12 @@ the network is down. This page covers those failures. Errors of a form are in
 | A redirect to another Inertia page, such as a login | That page is visited. It is not a failure                                                              |
 | A new version of the assets                         | The browser loads the modal's own address. It is not a failure, but what was typed in the page is lost |
 
+It also fails when the modal's component does not load, as when its file is gone after
+a deploy.
+
 Without a handler, a failure is written to the console and the person sees
-nothing.
+nothing. A modal opened at its own address has no link to tell: if its component does
+not load, that goes to the console too, and the page behind stays.
 
 ## Tell the person
 
@@ -116,7 +120,8 @@ http.onError((error) => {
 <!-- /framework -->
 
 Choose one of the two for a given link, or the person is told twice. This handler
-does not hear of an answer that arrived well but had no modal.
+does not hear of an answer that arrived well but had no modal, nor of a component that
+did not load.
 
 ## Leaving before it opens
 

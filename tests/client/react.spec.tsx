@@ -1549,3 +1549,199 @@ test.group('react | opening and the page', (group) => {
     await waitFor(() => assert.isNull(screen.queryByText('User: Jane')))
   })
 })
+
+test.group('react | a component that does not load', (group) => {
+  let logged: unknown[][]
+  let stack: ReturnType<typeof useModalStack>
+  group.each.setup(() => {
+    const original = console.error
+    logged = []
+    console.error = (...args: unknown[]) => void logged.push(args)
+    return () => {
+      console.error = original
+      cleanup()
+    }
+  })
+
+  function Probe() {
+    stack = useModalStack()
+    return null
+  }
+  const lost = new Error('Failed to fetch dynamically imported module')
+  const answer = { component: 'm', props: { name: 'Jane' }, key: 'k' }
+  const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 10)))
+
+  const ways: Record<string, () => any> = {
+    'is rejected': () => Promise.reject(lost),
+    'throws': () => {
+      throw lost
+    },
+    'finds nothing': async () => undefined,
+  }
+  for (const [way, resolve] of Object.entries(ways)) {
+    test(`from a link, when the resolver ${way}, it is a failed open`, async ({ assert }) => {
+      const events: string[] = []
+      const entries = window.history.length
+      renderApp({
+        client: clientReturning(answer),
+        resolve,
+        ui: (
+          <>
+            <Probe />
+            <ModalLink
+              href="/m"
+              history
+              onSuccess={() => events.push('success')}
+              onError={() => events.push('error')}
+              onAfterLeave={() => events.push('left')}
+            >
+              open
+            </ModalLink>
+          </>
+        ),
+      })
+      fireEvent.click(screen.getByText('open'))
+      await settle()
+
+      assert.deepEqual(events, ['error'])
+      assert.lengthOf(stack.stack, 0)
+      assert.equal(window.history.length, entries)
+      assert.lengthOf(logged, 0)
+    })
+
+    test(`with the page, when the resolver ${way}, the page is left usable`, async ({ assert }) => {
+      renderApp({
+        page: { ...basePage, props: { modal: { ...answer, redirectUrl: '/users' } } },
+        client: clientReturning({ ...answer, component: 'other', key: 'k2' }),
+        resolve: (name) => (name === 'm' ? resolve() : Promise.resolve(ShowUser)),
+        ui: (
+          <>
+            <Probe />
+            <ModalLink href="/other">open</ModalLink>
+          </>
+        ),
+      })
+      await settle()
+
+      assert.lengthOf(stack.stack, 0)
+      assert.lengthOf(logged, 1)
+      assert.include(String(logged[0][0]), 'Failed to open modal')
+
+      fireEvent.click(screen.getByText('open'))
+      assert.isNotNull(await screen.findByText('User: Jane'))
+    })
+  }
+
+  test('visitModal() rejects, and logs when there is no handler', async ({ assert }) => {
+    renderApp({ client: clientReturning(answer), resolve: ways['is rejected'], ui: <Probe /> })
+    await act(() => assert.rejects(() => stack.visitModal('/m'), lost.message))
+
+    assert.lengthOf(stack.stack, 0)
+    assert.lengthOf(logged, 1)
+    assert.equal(logged[0][1], lost)
+  })
+
+  test('the link is loading until the component is there', async ({ assert }) => {
+    let load!: (component: typeof ShowUser) => void
+    const component = new Promise<typeof ShowUser>((resolve) => (load = resolve))
+    const events: string[] = []
+    renderApp({
+      client: clientReturning(answer),
+      resolve: () => component,
+      ui: (
+        <ModalLink href="/m" onSuccess={() => events.push('success')}>
+          {({ loading }) => (loading ? 'loading' : 'open')}
+        </ModalLink>
+      ),
+    })
+    fireEvent.click(screen.getByText('open'))
+    await settle()
+    assert.isNotNull(screen.queryByText('loading'))
+    assert.deepEqual(events, [])
+
+    load(ShowUser)
+    await screen.findByText('User: Jane')
+    assert.isNotNull(screen.queryByText('open'))
+    assert.deepEqual(events, ['success'])
+  })
+
+  test('leaving the page frees the link, though the component never comes', async ({ assert }) => {
+    const events: string[] = []
+    const fails: ((error: Error) => void)[] = []
+    const resolve = () => new Promise((_, fail) => fails.push(fail))
+    const client = clientReturning(answer)
+    const app = (page: PageInfo) => (
+      <ModalStackProvider httpClient={client} resolveComponent={resolve as never}>
+        <ModalLink
+          href="/m"
+          onSuccess={() => events.push('success')}
+          onError={() => events.push('error')}
+        >
+          {({ loading }) => (loading ? 'loading' : 'open')}
+        </ModalLink>
+        <ModalRoot usePageHook={() => page} />
+      </ModalStackProvider>
+    )
+    const { rerender } = render(app(basePage))
+    fireEvent.click(screen.getByText('open'))
+    await settle()
+    assert.isNotNull(screen.queryByText('loading'))
+
+    rerender(app({ ...basePage, url: '/other' }))
+    await settle()
+    assert.isNotNull(screen.queryByText('open'))
+    // Too late for anyone: it must not become an unhandled rejection either.
+    fails[0](lost)
+    await settle()
+    assert.deepEqual(events, [])
+    assert.lengthOf(logged, 0)
+
+    fireEvent.click(screen.getByText('open'))
+    await settle()
+    assert.isNotNull(screen.queryByText('loading'))
+    assert.lengthOf(fails, 2)
+  })
+
+  for (const outcome of ['loads', 'fails']) {
+    for (const opener of ['a link', 'the page']) {
+      test(`from ${opener}, left before the component ${outcome}, it is cancelled`, async ({
+        assert,
+      }) => {
+        const events: string[] = []
+        const settlers: (() => void)[] = []
+        const resolve = () =>
+          new Promise((done, fail) =>
+            settlers.push(() => (outcome === 'loads' ? done(ShowUser) : fail(lost)))
+          )
+        const client = clientReturning(answer)
+        const app = (page: PageInfo) => (
+          <ModalStackProvider httpClient={client} resolveComponent={resolve as never}>
+            <Probe />
+            <ModalLink
+              href="/m"
+              onSuccess={() => events.push('success')}
+              onError={() => events.push('error')}
+            >
+              open
+            </ModalLink>
+            <ModalRoot usePageHook={() => page} />
+          </ModalStackProvider>
+        )
+        const props = opener === 'the page' ? { modal: answer } : {}
+        const { rerender } = render(app({ ...basePage, props }))
+        if (opener === 'a link') fireEvent.click(screen.getByText('open'))
+        await settle()
+        assert.isNotEmpty(settlers)
+
+        rerender(app({ ...basePage, url: '/other' }))
+        settlers.forEach((it) => it())
+        await settle()
+
+        assert.lengthOf(stack.stack, 0)
+        assert.isNull(screen.queryByText('User: Jane'))
+        assert.deepEqual(events, [])
+        assert.lengthOf(logged, 0)
+      })
+    }
+  }
+})

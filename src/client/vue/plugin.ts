@@ -7,7 +7,12 @@ import { http as inertiaHttp, router as inertiaRouter } from '@inertiajs/vue3'
 
 import { ModalHistory } from '../core/history.ts'
 import { createInertiaClient } from '../core/inertia_client.ts'
-import { ModalLocationError, requestModal, type HttpClientLike } from '../core/open.ts'
+import {
+  ModalLocationError,
+  requestModal,
+  waitUnlessAborted,
+  type HttpClientLike,
+} from '../core/open.ts'
 import { PageSync } from '../core/page_modal.ts'
 import { PrefetchCache } from '../core/prefetch_cache.ts'
 import { generateId, ModalStack } from '../core/stack.ts'
@@ -36,9 +41,14 @@ export function createModalContext(options: ModalPluginOptions = {}): ModalConte
   const page = shallowRef<PageInfo>(EMPTY_PAGE)
 
   const client = options.httpClient ?? createInertiaClient(inertiaHttp)
-  const resolve =
-    options.resolveComponent ??
-    ((name: string) => inertiaRouter.resolveComponent(name) as Promise<Component>)
+  const resolve = async (name: string) => {
+    const resolved = await (options.resolveComponent
+      ? options.resolveComponent(name)
+      : inertiaRouter.resolveComponent(name))
+    // Unwrap ES module namespaces (resolvers like resolvePageComponent
+    // return `{ default: Component }`).
+    return (resolved as { default?: Component }).default ?? (resolved as Component)
+  }
   const navigate = options.navigate ?? ((url: string) => inertiaRouter.visit(url))
   // Counterpart of navigate: navigate mode hands the click to Inertia's router,
   // which reads Inertia's prefetch cache — not the PrefetchCache below, which only
@@ -134,6 +144,9 @@ export function createModalContext(options: ModalPluginOptions = {}): ModalConte
           },
           signal
         ))
+
+      // Open only what can be shown: its file may be missing, or slow to come.
+      await waitUnlessAborted(resolve(payload.component), signal)
 
       const entry = instance.push(payload, {
         url: href,

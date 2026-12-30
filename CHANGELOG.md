@@ -16,6 +16,10 @@ This project adheres to [Semantic Versioning](https://semver.org).
   of the page it came from does the same. `<ModalLink>` does not change.
 - **Query of the page behind:** the one given in `qs` or `url` reaches the handler of that
   page. For a parameter that is also in the request, the value of the request is used.
+- **Component that does not load:** opening a modal whose component fails to load runs
+  `onError`, not `onSuccess`, and leaves nothing open. For a modal that came with the page,
+  the failure goes to the console and the page behind stays. `loading` and `onSuccess` now
+  wait for the component.
 
 ## 1.2.2 — 2026-12-28
 

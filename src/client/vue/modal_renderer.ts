@@ -28,15 +28,19 @@ export const ModalRenderer = defineComponent({
       () => ctx.stack.value[props.index]?.component,
       (name) => {
         if (!name) return
-        ctx.resolve(name).then((resolved) => {
-          // Ignore a stale resolution if the entry's component changed while the
-          // resolver was in flight (e.g. the slot at this index was replaced).
-          if (ctx.stack.value[props.index]?.component === name) {
-            // Unwrap ES module namespaces (resolvers like resolvePageComponent
-            // return `{ default: Component }`).
-            component.value = (resolved as { default?: Component }).default ?? resolved
+        ctx.resolve(name).then(
+          (resolved) => {
+            // Ignore a stale resolution if the entry's component changed while the
+            // resolver was in flight (e.g. the slot at this index was replaced).
+            if (ctx.stack.value[props.index]?.component === name) component.value = resolved
+          },
+          // Only a modal that came with the page: visit() has loaded the others.
+          (error) => {
+            if (!id || !ctx.stack.value.some((entry) => entry.id === id)) return
+            console.error('[adonis-inertia-modal] Failed to open modal:', error)
+            ctx.remove(id)
           }
-        })
+        )
       },
       { immediate: true }
     )

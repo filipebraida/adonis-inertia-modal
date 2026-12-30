@@ -16,7 +16,12 @@ import { http as inertiaHttp, router as inertiaRouter } from '@inertiajs/react'
 
 import { ModalHistory } from '../core/history.ts'
 import { createInertiaClient } from '../core/inertia_client.ts'
-import { ModalLocationError, requestModal, type HttpClientLike } from '../core/open.ts'
+import {
+  ModalLocationError,
+  requestModal,
+  waitUnlessAborted,
+  type HttpClientLike,
+} from '../core/open.ts'
 import { PageSync } from '../core/page_modal.ts'
 import { PrefetchCache } from '../core/prefetch_cache.ts'
 import { generateId, ModalStack } from '../core/stack.ts'
@@ -65,9 +70,14 @@ export function ModalStackProvider({
 
   const client = useMemo(() => httpClient ?? createInertiaClient(inertiaHttp), [httpClient])
   const resolve = useMemo<(name: string) => Promise<ComponentType>>(
-    () =>
-      resolveComponent ??
-      ((name) => inertiaRouter.resolveComponent(name) as Promise<ComponentType>),
+    () => async (name) => {
+      const resolved = await (resolveComponent
+        ? resolveComponent(name)
+        : inertiaRouter.resolveComponent(name))
+      // Unwrap ES module namespaces (resolvers like resolvePageComponent
+      // return `{ default: Component }`).
+      return (resolved as { default?: ComponentType }).default ?? (resolved as ComponentType)
+    },
     [resolveComponent]
   )
   const doNavigate = useMemo<(url: string) => void>(
@@ -221,6 +231,9 @@ export function ModalStackProvider({
             signal
           ))
 
+        // Open only what can be shown: its file may be missing, or slow to come.
+        await waitUnlessAborted(resolve(payload.component), signal)
+
         const entry = stackInstance.push(payload, {
           url: href,
           config: options.config,
@@ -267,7 +280,7 @@ export function ModalStackProvider({
         throw error
       }
     },
-    [client, stackInstance, modalHistory, pages, doNavigate]
+    [client, resolve, stackInstance, modalHistory, pages, doNavigate]
   )
 
   const reload = useCallback(

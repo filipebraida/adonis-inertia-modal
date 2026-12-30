@@ -1560,3 +1560,203 @@ test.group('vue | opening and the page', (group) => {
     assert.notInclude(wrapper.text(), 'User: Jane')
   })
 })
+
+test.group('vue | a component that does not load', (group) => {
+  let logged: unknown[][]
+  let stack: ReturnType<typeof useModalStack>
+  group.each.setup(() => {
+    const original = console.error
+    logged = []
+    console.error = (...args: unknown[]) => void logged.push(args)
+    return () => {
+      console.error = original
+      wrappers.splice(0).forEach((w) => w.unmount())
+    }
+  })
+
+  const Probe = defineComponent(() => {
+    stack = useModalStack()
+    return () => null
+  })
+  const lost = new Error('Failed to fetch dynamically imported module')
+  const answer = { component: 'm', props: { name: 'Jane' }, key: 'k' }
+  const usersPage = { component: 'users/index', url: '/users', version: '1', props: {} }
+
+  const ways: Record<string, () => any> = {
+    'is rejected': () => Promise.reject(lost),
+    'throws': () => {
+      throw lost
+    },
+    'finds nothing': async () => undefined,
+  }
+  for (const [way, resolve] of Object.entries(ways)) {
+    test(`from a link, when the resolver ${way}, it is a failed open`, async ({ assert }) => {
+      const events: string[] = []
+      const entries = window.history.length
+      const { wrapper } = mountApp({
+        client: clientReturning(answer),
+        resolve,
+        ui: () =>
+          h('div', [
+            h(Probe),
+            h(
+              ModalLink,
+              {
+                href: '/m',
+                history: true,
+                onSuccess: () => void events.push('success'),
+                onError: () => void events.push('error'),
+                onAfterLeave: () => void events.push('left'),
+              },
+              { default: () => 'open' }
+            ),
+          ]),
+      })
+      await clickText(wrapper, 'open')
+      await tick()
+
+      assert.deepEqual(events, ['error'])
+      assert.lengthOf(stack.stack.value, 0)
+      assert.equal(window.history.length, entries)
+      assert.lengthOf(logged, 0)
+    })
+
+    test(`with the page, when the resolver ${way}, the page is left usable`, async ({ assert }) => {
+      const { wrapper } = mountApp({
+        page: { ...usersPage, props: { modal: { ...answer, redirectUrl: '/users' } } },
+        client: clientReturning({ ...answer, component: 'other', key: 'k2' }),
+        resolve: (name) => (name === 'm' ? resolve() : Promise.resolve(ShowUser)),
+        ui: () => h('div', [h(Probe), h(ModalLink, { href: '/other' }, { default: () => 'open' })]),
+      })
+      await tick()
+
+      assert.lengthOf(stack.stack.value, 0)
+      assert.lengthOf(logged, 1)
+      assert.include(String(logged[0][0]), 'Failed to open modal')
+
+      await clickText(wrapper, 'open')
+      await tick()
+      assert.include(wrapper.text(), 'User: Jane')
+    })
+  }
+
+  test('visitModal() rejects, and logs when there is no handler', async ({ assert }) => {
+    mountApp({
+      client: clientReturning(answer),
+      resolve: ways['is rejected'],
+      ui: () => h(Probe),
+    })
+    await assert.rejects(() => stack.visitModal('/m'), lost.message)
+
+    assert.lengthOf(stack.stack.value, 0)
+    assert.lengthOf(logged, 1)
+    assert.equal(logged[0][1], lost)
+  })
+
+  test('the link is loading until the component is there', async ({ assert }) => {
+    let load!: (component: VueComponent) => void
+    const component = new Promise<VueComponent>((resolve) => (load = resolve))
+    const events: string[] = []
+    const { wrapper } = mountApp({
+      client: clientReturning(answer),
+      resolve: () => component,
+      ui: () =>
+        h(
+          ModalLink,
+          { href: '/m', onSuccess: () => void events.push('success') },
+          { default: ({ loading }: { loading: boolean }) => (loading ? 'loading' : 'open') }
+        ),
+    })
+    await clickText(wrapper, 'open')
+    await tick()
+    assert.include(wrapper.text(), 'loading')
+    assert.deepEqual(events, [])
+
+    load(ShowUser)
+    await tick()
+    assert.include(wrapper.text(), 'User: Jane')
+    assert.include(wrapper.text(), 'open')
+    assert.deepEqual(events, ['success'])
+  })
+
+  test('leaving the page frees the link, though the component never comes', async ({ assert }) => {
+    const events: string[] = []
+    const fails: ((error: Error) => void)[] = []
+    const { wrapper, page } = mountApp({
+      client: clientReturning(answer),
+      resolve: () => new Promise((_, fail) => fails.push(fail)),
+      ui: () =>
+        h(
+          ModalLink,
+          {
+            href: '/m',
+            onSuccess: () => void events.push('success'),
+            onError: () => void events.push('error'),
+          },
+          { default: ({ loading }: { loading: boolean }) => (loading ? 'loading' : 'open') }
+        ),
+    })
+    await clickText(wrapper, 'open')
+    await tick()
+    assert.include(wrapper.text(), 'loading')
+
+    page.url = '/other'
+    await tick()
+    assert.include(wrapper.text(), 'open')
+    // Too late for anyone: it must not become an unhandled rejection either.
+    fails[0](lost)
+    await tick()
+    assert.deepEqual(events, [])
+    assert.lengthOf(logged, 0)
+
+    await clickText(wrapper, 'open')
+    await tick()
+    assert.include(wrapper.text(), 'loading')
+    assert.lengthOf(fails, 2)
+  })
+
+  for (const outcome of ['loads', 'fails']) {
+    for (const opener of ['a link', 'the page']) {
+      test(`from ${opener}, left before the component ${outcome}, it is cancelled`, async ({
+        assert,
+      }) => {
+        const events: string[] = []
+        const settlers: (() => void)[] = []
+        const { wrapper, page } = mountApp({
+          page: { ...usersPage, props: opener === 'the page' ? { modal: answer } : {} },
+          client: clientReturning(answer),
+          resolve: () =>
+            new Promise((done, fail) =>
+              settlers.push(() => (outcome === 'loads' ? done(ShowUser) : fail(lost)))
+            ),
+          ui: () =>
+            h('div', [
+              h(Probe),
+              h(
+                ModalLink,
+                {
+                  href: '/m',
+                  onSuccess: () => void events.push('success'),
+                  onError: () => void events.push('error'),
+                },
+                { default: () => 'open' }
+              ),
+            ]),
+        })
+        if (opener === 'a link') await clickText(wrapper, 'open')
+        await tick()
+        assert.isNotEmpty(settlers)
+
+        Object.assign(page, { url: '/other', props: {} })
+        await tick()
+        settlers.forEach((it) => it())
+        await tick()
+
+        assert.lengthOf(stack.stack.value, 0)
+        assert.notInclude(wrapper.text(), 'User: Jane')
+        assert.deepEqual(events, [])
+        assert.lengthOf(logged, 0)
+      })
+    }
+  }
+})

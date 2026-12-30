@@ -100,3 +100,22 @@ export async function requestModal(
       'inertia.modal(...).'
   )
 }
+
+/**
+ * Wait for something that cannot be cancelled, such as an `import()`, only while the
+ * signal is not aborted. What it does after that is ignored, a failure included.
+ */
+export async function waitUnlessAborted(work: Promise<unknown>, signal: AbortSignal) {
+  let abort!: () => void
+  const aborted = new Promise<never>((_, reject) => {
+    abort = () => reject(signal.reason)
+  })
+  signal.addEventListener('abort', abort)
+  try {
+    await Promise.race([work, aborted])
+  } finally {
+    // The signal lives as long as the page, through many openings.
+    signal.removeEventListener('abort', abort)
+  }
+  signal.throwIfAborted()
+}
