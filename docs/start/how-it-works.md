@@ -48,7 +48,7 @@ sent from, and the modal that is open stays, with what was typed. See
 
 The client is safe to render on the server. If your app has an SSR entry
 (`inertia/ssr.tsx` or `inertia/ssr.ts`), set the client up there too, with
-the same `<ModalStackProvider>` and `<ModalRoot />` in React or `.use(modal, …)` in Vue,
+the same `<ModalRoot />`, and `<ModalStackProvider>` in React or `.use(modal, …)` in Vue,
 but without the stylesheet.
 Without it, a page with a `<ModalLink>` fails to render.
 

@@ -23,7 +23,10 @@ Follow [Getting started](../../docs/start/getting-started.md) in its order:
    If the app has an SSR entry, the same there, without the stylesheet.
 4. One `<ModalRoot />` on every page, login and error pages included. React with
    `@inertiajs/react` 3.12 or newer: beside `renderPage()`, in the function given to
-   `<App>`, and in no layout. Vue, or React before 3.12: in the layouts.
+   `<App>`, and in no layout. Vue: `h(ModalRoot)` right after `h(App, props)`, inside any
+   provider around it, such as `TuyauProvider`, and in no layout. React before 3.12, or Vue
+   modals that `inject` from a layout: in the layouts. With SSR, the same tree in both
+   entries, and `hydrateRoot` or `createSSRApp` in the browser one.
 5. A `GET` route whose controller returns
    `inertia.modal('users/edit', { user }, { route: 'users.index' })`.
 6. The page `users/edit`, with its content inside `<Modal>`.
@@ -33,8 +36,9 @@ Then check both ways in: click the link, and open the modal's address directly.
 
 ## Mistakes to avoid
 
-- **`<ModalRoot />` in the wrong place.** Inside the app, not beside `<App>`. Two on a page
-  open each modal twice. On a page with none, a modal left open can come back later.
+- **`<ModalRoot />` in the wrong place.** In React, inside `<App>`, not beside it. In Vue,
+  after `App`, not before it. Two on a page open each modal twice. On a page with none, a
+  modal left open can come back later.
 - **No page behind.** The third argument of `inertia.modal()` is required, as
   `{ route, params?, qs? }` or `{ url }`, never a plain string.
 - **A page without `<Modal>` around it.** It appears loose under the page.

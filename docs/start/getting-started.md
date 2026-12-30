@@ -82,7 +82,9 @@ and `<ModalRoot />` draws the modals beside it, on every page. Do not render ano
 in a layout: each modal would open twice. The modals are outside your layouts, so a
 context they use has to be provided around `<App>`.
 
-With an SSR entry, write the same tree there, or React reports a hydration mismatch.
+With an SSR entry, write the same tree there, or React reports a hydration mismatch, and
+replace `createRoot(el).render(…)` here with `hydrateRoot(el, …)`: `createRoot` discards the
+server's HTML.
 
 **Before 3.12**, keep `<App {...props} />` and render `<ModalRoot />` in the layouts, once
 on every page, including the login and error pages:
@@ -111,7 +113,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 import 'adonis-inertia-modal/styles.css'
 import { resolvePageComponent } from '@adonisjs/inertia/helpers'
 import { createInertiaApp } from '@inertiajs/vue3'
-import { modal } from 'adonis-inertia-modal/vue'
+import { modal, ModalRoot } from 'adonis-inertia-modal/vue'
 import { createApp, h, type DefineComponent } from 'vue'
 
 const resolve = (name: string) =>
@@ -120,7 +122,7 @@ const resolve = (name: string) =>
 createInertiaApp({
   resolve,
   setup({ el, App, props, plugin }) {
-    createApp({ render: () => h(App, props) })
+    createApp({ render: () => [h(App, props), h(ModalRoot)] })
       .use(plugin)
       // The same resolver, so that a modal finds its page as Inertia does.
       .use(modal, { resolveComponent: resolve })
@@ -129,8 +131,18 @@ createInertiaApp({
 })
 ```
 
-Then render `<ModalRoot />` in the layouts, once on every page, including the login and
-error pages:
+`<ModalRoot />` draws the modals beside the page, on every page. Keep it after `App`, which
+sets the page it reads. Do not render another one in a layout: each modal would open twice.
+The modals are outside your layouts, so what they `inject` has to come from around both:
+from `.provide()` on the app, or from a component that wraps them. With the `TuyauProvider`
+of the AdonisJS starter kit, `render` returns
+`h(TuyauProvider, { client }, { default: () => [h(App, props), h(ModalRoot)] })`.
+
+With an SSR entry, write the same tree there, or Vue reports a hydration mismatch, and use
+`createSSRApp` here: `createApp` discards the server's HTML.
+
+**If your modals need what a layout provides**, leave `h(ModalRoot)` out and render
+`<ModalRoot />` in the layouts, once on every page, including the login and error pages:
 
 ```vue
 <!-- inertia/layouts/app_layout.vue -->

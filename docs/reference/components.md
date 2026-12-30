@@ -64,7 +64,8 @@ same as [`useModal()`](#usemodal): as a function in React, and in the slot in Vu
 
 ## `<ModalRoot>`
 
-Draws the open modals. Render it once, inside the Inertia app. `usePageHook`
+Draws the open modals. Render it once on every page, where
+[Getting started](../start/getting-started.md#set-up-the-client) puts it. `usePageHook`
 replaces Inertia's `usePage()`, for [tests](../operate/testing.md#a-component).
 
 ## `<HeadlessModal>`

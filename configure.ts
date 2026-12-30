@@ -52,20 +52,24 @@ function printReactWiring(command: Configure) {
   command.logger.log('     Before @inertiajs/react 3.12, render it in the layouts instead,')
   command.logger.log('     including those of the login and error pages.')
   command.logger.log('')
-  command.logger.log('  With an SSR entrypoint, do the same there.')
+  command.logger.log('  With an SSR entrypoint, do the same there, and use hydrateRoot here.')
 }
 
 function printVueWiring(command: Configure) {
   command.logger.log('  Vue 3:')
   command.logger.log('  1. Install the plugin in your Inertia entrypoint:')
-  command.logger.log("       import { modal } from 'adonis-inertia-modal/vue'")
+  command.logger.log("       import { modal, ModalRoot } from 'adonis-inertia-modal/vue'")
   command.logger.log(
     '       // .use(modal, { resolveComponent: (name) => resolvePageComponent(...) })'
   )
   command.logger.log('')
-  command.logger.log('  2. Render one <ModalRoot /> on every page, in the layouts, including')
-  command.logger.log('     those of the login and error pages:')
-  command.logger.log("       import { ModalRoot } from 'adonis-inertia-modal/vue'")
+  command.logger.log('  2. Render one <ModalRoot /> on every page, in the same entrypoint:')
+  command.logger.log('       // createApp({ render: () => [h(App, props), h(ModalRoot)] })')
+  command.logger.log('     Keep both inside a provider that wraps App, such as TuyauProvider.')
+  command.logger.log('     Or render it in the layouts instead, not in both, including those of')
+  command.logger.log('     the login and error pages.')
+  command.logger.log('')
+  command.logger.log('  With an SSR entrypoint, do the same there, and use createSSRApp here.')
 }
 
 export async function configure(command: Configure) {
