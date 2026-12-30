@@ -52,6 +52,18 @@ test.group('ModalResponse | integration', (group) => {
         return ctx.inertia.render('counter/index', {})
       })
       .as('counter.index')
+    router
+      .get('/reports', async (ctx: any) => {
+        return ctx.inertia.render('reports/index', {
+          title: 'Reports',
+          stats: ctx.inertia.defer(() => ({ visits: 5 })),
+          rows: ctx.inertia.scroll(
+            () => ({ data: [`row of page ${ctx.request.input('page', 1)}`] }),
+            () => ({ pageName: 'page', currentPage: 1, nextPage: 2, previousPage: null })
+          ),
+        })
+      })
+      .as('reports.index')
     router.commit()
   })
 
@@ -283,5 +295,49 @@ test.group('ModalResponse | integration', (group) => {
         { id: 11, title: 'Engine' },
       ],
     })
+  })
+
+  /** A partial reload sent by the page behind a modal that was opened at its own address. */
+  const reloadOfBackdrop = (headers: Record<string, string>) => ({
+    [InertiaHeaders.Inertia]: 'true',
+    [InertiaHeaders.PartialComponent]: 'reports/index',
+    ...headers,
+  })
+
+  test('answers a reload of the backdrop with the props of the backdrop', async ({ assert }) => {
+    const { inertia } = await modalContext(
+      reloadOfBackdrop({ [InertiaHeaders.PartialOnly]: 'stats,rows' })
+    )
+
+    const page: any = await inertia.modal('reports/show', {}, { route: 'reports.index' })
+
+    assert.equal(page.component, 'reports/index')
+    assert.deepEqual(page.props, { stats: { visits: 5 }, rows: { data: ['row of page 1'] } })
+    assert.deepEqual(page.mergeProps, ['rows.data'])
+  })
+
+  test('answers a reload of the modal and the backdrop with both', async ({ assert }) => {
+    const { inertia } = await modalContext(
+      reloadOfBackdrop({ [InertiaHeaders.PartialOnly]: 'modal,stats' })
+    )
+
+    const page: any = await inertia.modal('reports/show', {}, { route: 'reports.index' })
+
+    assert.deepEqual(page.props.stats, { visits: 5 })
+    assert.equal(page.props.modal.component, 'reports/show')
+  })
+
+  test('answers a reload that only excludes props with the rest of the backdrop', async ({
+    assert,
+  }) => {
+    const { inertia } = await modalContext(
+      reloadOfBackdrop({ [InertiaHeaders.PartialExcept]: 'stats,rows' })
+    )
+
+    const page: any = await inertia.modal('reports/show', {}, { route: 'reports.index' })
+
+    assert.equal(page.props.title, 'Reports')
+    assert.notProperty(page.props, 'stats')
+    assert.equal(page.props.modal.component, 'reports/show')
   })
 })

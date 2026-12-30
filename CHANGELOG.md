@@ -3,6 +3,18 @@
 All notable changes to this project are documented here.
 This project adheres to [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- **Reloads behind a modal:** with a modal opened at its own address, the deferred props,
+  polling and infinite scroll of the page behind get their data. They came back empty
+  before. The handler of that page runs for each of these reloads, every poll included.
+- **Partial visits to a modal:** a `<Link>` or `router.visit()` from another page, with
+  `except` or with more than `modal` in `only`, shows the page behind that the modal
+  declares, as an ordinary visit does. When the visit asked for `modal` alone, a later poll
+  of the page it came from does the same. `<ModalLink>` does not change.
+
 ## 1.2.2 — 2026-12-28
 
 ### Fixed

@@ -60,11 +60,12 @@ export interface RouterLike {
  * There are three rendering paths, selected from the request headers:
  *
  *  - **Via link** (Inertia request that partially reloads the current backdrop
- *    component): re-render that component cheaply, merging only the `modal`
+ *    component for the `modal` alone): re-render it cheaply, merging only that
  *    prop. The backdrop stays put and the modal is stacked on top.
  *  - **Direct URL access** (non-Inertia full load, or an Inertia visit without a
- *    known backdrop): dispatch the base route handler in the same context so the
- *    backdrop page renders with the modal shared into it. Deep-linkable.
+ *    known backdrop, or a reload of the backdrop's own props): dispatch the base
+ *    route handler in the same context so the backdrop page renders with the
+ *    modal shared into it. Deep-linkable.
  *  - **Refresh backdrop**: force the direct path even on Inertia requests to get
  *    fresh backdrop data behind the modal.
  */
@@ -143,7 +144,10 @@ export class ModalResponse {
   }
 
   async #render(): Promise<unknown> {
-    const { isInertiaRequest, partialComponent } = this.inertia.requestInfo()
+    const { isInertiaRequest, partialComponent, onlyProps } = this.inertia.requestInfo()
+    const only = this.#normalize(onlyProps)
+    const isModalAlone =
+      only.length > 0 && only.every((entry) => entry === 'modal' || entry.startsWith('modal.'))
 
     /**
      * Share the modal envelope so whichever backdrop renders carries it as the
@@ -154,16 +158,18 @@ export class ModalResponse {
     /**
      * Path A — opened via link: the client partially reloads the current
      * backdrop component requesting only the `modal` prop. Re-render that exact
-     * component; Inertia keeps the page and merges `props.modal`.
+     * component; Inertia keeps the page and merges `props.modal`. Any other
+     * partial reload comes from the backdrop of a deep-linked modal, for its own
+     * props (deferred, polling, infinite scroll), which only its handler has.
      */
-    if (isInertiaRequest && partialComponent && !this.#refreshBackdrop) {
+    if (isInertiaRequest && partialComponent && isModalAlone && !this.#refreshBackdrop) {
       this.ctx.response.header(ModalHeaders.Modal, 'true')
       return this.inertia.render(partialComponent, {})
     }
 
     /**
-     * Path B/C — direct access or explicit refresh: render a fresh backdrop by
-     * dispatching the base route handler within the current context.
+     * Path B/C — direct access, its reloads or explicit refresh: render a fresh
+     * backdrop by dispatching the base route handler within the current context.
      */
     this.ctx.response.header(ModalHeaders.Modal, 'true')
     return this.#renderBackdrop()
