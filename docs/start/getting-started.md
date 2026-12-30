@@ -51,7 +51,7 @@ Import the styles and register the package where your app starts.
 import 'adonis-inertia-modal/styles.css'
 import { resolvePageComponent } from '@adonisjs/inertia/helpers'
 import { createInertiaApp, type ResolvedComponent } from '@inertiajs/react'
-import { ModalStackProvider } from 'adonis-inertia-modal/react'
+import { ModalRoot, ModalStackProvider } from 'adonis-inertia-modal/react'
 import { createRoot } from 'react-dom/client'
 
 createInertiaApp({
@@ -63,11 +63,43 @@ createInertiaApp({
   setup({ el, App, props }) {
     createRoot(el).render(
       <ModalStackProvider>
-        <App {...props} />
+        <App {...props}>
+          {({ renderPage }) => (
+            <>
+              {renderPage()}
+              <ModalRoot />
+            </>
+          )}
+        </App>
       </ModalStackProvider>
     )
   },
 })
+```
+
+`renderPage` needs `@inertiajs/react` 3.12 or newer. It draws the page with its layouts,
+and `<ModalRoot />` draws the modals beside it, on every page. Do not render another one
+in a layout: each modal would open twice. The modals are outside your layouts, so a
+context they use has to be provided around `<App>`.
+
+With an SSR entry, write the same tree there, or React reports a hydration mismatch.
+
+**Before 3.12**, keep `<App {...props} />` and render `<ModalRoot />` in the layouts, once
+on every page, including the login and error pages:
+
+```tsx
+// inertia/layouts/app_layout.tsx
+import { ModalRoot } from 'adonis-inertia-modal/react'
+import type { ReactNode } from 'react'
+
+export default function AppLayout({ children }: { children: ReactNode }) {
+  return (
+    <>
+      {children}
+      <ModalRoot />
+    </>
+  )
+}
 ```
 
 <!-- vue -->
@@ -97,33 +129,8 @@ createInertiaApp({
 })
 ```
 
-<!-- /framework -->
-
-Then render `<ModalRoot />` once, **inside** the app, where Inertia's
-`usePage()` works. A layout that every page uses is the usual place.
-
-<!-- react -->
-
-**React**
-
-```tsx
-// inertia/layouts/app_layout.tsx
-import { ModalRoot } from 'adonis-inertia-modal/react'
-import type { ReactNode } from 'react'
-
-export default function AppLayout({ children }: { children: ReactNode }) {
-  return (
-    <>
-      {children}
-      <ModalRoot />
-    </>
-  )
-}
-```
-
-<!-- vue -->
-
-**Vue**
+Then render `<ModalRoot />` in the layouts, once on every page, including the login and
+error pages:
 
 ```vue
 <!-- inertia/layouts/app_layout.vue -->
@@ -138,6 +145,9 @@ import { ModalRoot } from 'adonis-inertia-modal/vue'
 ```
 
 <!-- /framework -->
+
+On a page without `<ModalRoot />`, the package does not see that the person left: a modal
+open before the login page can come back after it.
 
 ## Return a modal
 

@@ -21,7 +21,9 @@ Follow [Getting started](../../docs/start/getting-started.md) in its order:
 2. Import `adonis-inertia-modal/styles.css` in the browser entry.
 3. React: `<ModalStackProvider>` around `<App>`. Vue: `.use(modal, { resolveComponent })`.
    If the app has an SSR entry, the same there, without the stylesheet.
-4. One `<ModalRoot />` **inside** the Inertia app, in a layout every page uses.
+4. One `<ModalRoot />` on every page, login and error pages included. React with
+   `@inertiajs/react` 3.12 or newer: beside `renderPage()`, in the function given to
+   `<App>`, and in no layout. Vue, or React before 3.12: in the layouts.
 5. A `GET` route whose controller returns
    `inertia.modal('users/edit', { user }, { route: 'users.index' })`.
 6. The page `users/edit`, with its content inside `<Modal>`.
@@ -31,8 +33,8 @@ Then check both ways in: click the link, and open the modal's address directly.
 
 ## Mistakes to avoid
 
-- **`<ModalRoot />` in the wrong place.** It needs Inertia's `usePage()`: inside the
-  app, not beside `<App>`. Render it once.
+- **`<ModalRoot />` in the wrong place.** Inside the app, not beside `<App>`. Two on a page
+  open each modal twice. On a page with none, a modal left open can come back later.
 - **No page behind.** The third argument of `inertia.modal()` is required, as
   `{ route, params?, qs? }` or `{ url }`, never a plain string.
 - **A page without `<Modal>` around it.** It appears loose under the page.

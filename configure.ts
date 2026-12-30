@@ -40,11 +40,19 @@ async function detectClient(command: Configure): Promise<'react' | 'vue' | null>
 function printReactWiring(command: Configure) {
   command.logger.log('  React:')
   command.logger.log('  1. Wrap your app with <ModalStackProvider> in your Inertia entrypoint:')
-  command.logger.log("       import { ModalStackProvider } from 'adonis-inertia-modal/react'")
+  command.logger.log(
+    "       import { ModalRoot, ModalStackProvider } from 'adonis-inertia-modal/react'"
+  )
   command.logger.log('       // <ModalStackProvider><App {...props} /></ModalStackProvider>')
   command.logger.log('')
-  command.logger.log('  2. Render <ModalRoot /> once inside your app (e.g. in a layout):')
-  command.logger.log("       import { ModalRoot } from 'adonis-inertia-modal/react'")
+  command.logger.log('  2. Render one <ModalRoot /> on every page, in the same entrypoint:')
+  command.logger.log('       // <App {...props}>')
+  command.logger.log('       //   {({ renderPage }) => <>{renderPage()}<ModalRoot /></>}')
+  command.logger.log('       // </App>')
+  command.logger.log('     Before @inertiajs/react 3.12, render it in the layouts instead,')
+  command.logger.log('     including those of the login and error pages.')
+  command.logger.log('')
+  command.logger.log('  With an SSR entrypoint, do the same there.')
 }
 
 function printVueWiring(command: Configure) {
@@ -55,7 +63,8 @@ function printVueWiring(command: Configure) {
     '       // .use(modal, { resolveComponent: (name) => resolvePageComponent(...) })'
   )
   command.logger.log('')
-  command.logger.log('  2. Render <ModalRoot /> once inside your app (e.g. in a layout):')
+  command.logger.log('  2. Render one <ModalRoot /> on every page, in the layouts, including')
+  command.logger.log('     those of the login and error pages:')
   command.logger.log("       import { ModalRoot } from 'adonis-inertia-modal/vue'")
 }
 
