@@ -45,6 +45,9 @@ inertia.modal('users/edit', { user }, { url: '/users' })
 It must be a `GET` route of the same app. When there is none at that address,
 opening the modal's address fails with an error that names it.
 
+It cannot be a route that returns a modal itself: that modal would open in place
+of yours.
+
 From a `<ModalLink>`, the page behind is the one the person is on, whatever this
 argument says.
 
