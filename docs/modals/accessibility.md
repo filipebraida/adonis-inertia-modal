@@ -101,7 +101,9 @@ If the modal has no control of its own, the focus goes to the close button.
 
 ## What is done for you
 
-- The focus stays in the modal and returns to what opened it.
+- The focus stays in the modal and returns to what opened it. With
+  [`history`](./links.md#close-with-the-back-button), it may do so only for a link in a
+  persistent layout: when closing restores the page behind, its links are new ones.
 - Esc closes it, after closing what is open inside.
 - The page behind cannot be used or scrolled.
 - For those who ask for reduced motion, the modal appears and leaves without
